@@ -60,24 +60,31 @@ docker buildx build \
 # directory (config/runtime.toml, installed applications, data, logs, run,
 # sessions, observability) is operator data and must survive a rebuild.
 mkdir -p "${artifact_dir}"
-for name in bin php lib; do
-    [[ -d "${staging_dir}/${name}" ]] || continue
-    rm -rf "${artifact_dir:?}/${name}"
-    cp -a "${staging_dir}/${name}" "${artifact_dir}/${name}"
+mkdir -p "${artifact_dir}/bin"
+rm -f "${artifact_dir:?}/bin/zentao"
+cp -a "${staging_dir}/bin/zentao" "${artifact_dir}/bin/zentao"
+rm -f "${artifact_dir:?}/bin/zentao-daemon"
+cp -a "${staging_dir}/bin/zentao-daemon" "${artifact_dir}/bin/zentao-daemon"
+rm -rf "${artifact_dir:?}/bin/php"
+cp -a "${staging_dir}/bin/php" "${artifact_dir}/bin/php"
+if [[ -d "${staging_dir}/lib" ]]; then
+    rm -rf "${artifact_dir:?}/lib"
+    cp -a "${staging_dir}/lib" "${artifact_dir}/lib"
+fi
+
+# Remove legacy component-level directories after migrating programs to bin/.
+rm -rf "${artifact_dir:?}/php" "${artifact_dir:?}/mysql"
+
+mkdir -p "${artifact_dir}/config/php"
+for name in php.ini dm_svc.conf; do
+    rm -rf "${artifact_dir:?}/config/php/${name}"
+    cp -a "${staging_dir}/config/php/${name}" "${artifact_dir}/config/php/${name}"
 done
-mkdir -p "${artifact_dir}/config"
-for name in php.ini dm_svc.conf runtime.example.toml conf.d; do
-    [[ -e "${staging_dir}/config/${name}" ]] || continue
-    if [[ "${name}" == "conf.d" ]]; then
-        # conf.d is a drop-in directory: refresh the packaged files but keep
-        # operator additions such as a local debug ini.
-        mkdir -p "${artifact_dir}/config/conf.d"
-        cp -a "${staging_dir}/config/conf.d/." "${artifact_dir}/config/conf.d/"
-        continue
-    fi
-    rm -rf "${artifact_dir:?}/config/${name}"
-    cp -a "${staging_dir}/config/${name}" "${artifact_dir}/config/${name}"
-done
+mkdir -p "${artifact_dir}/config/php/conf.d"
+cp -a "${staging_dir}/config/php/conf.d/." "${artifact_dir}/config/php/conf.d/"
+rm -rf "${artifact_dir:?}/config/php.ini" "${artifact_dir:?}/config/dm_svc.conf" "${artifact_dir:?}/config/conf.d"
+rm -rf "${artifact_dir:?}/config/runtime.example.toml"
+cp -a "${staging_dir}/config/runtime.example.toml" "${artifact_dir}/config/runtime.example.toml"
 
 for app_root in app apps; do
     if [[ -d "${artifact_dir}/${app_root}" ]] && find "${artifact_dir}/${app_root}" -type f -name '*.php' -print -quit 2>/dev/null | grep -q .; then

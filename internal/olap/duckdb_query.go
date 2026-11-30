@@ -68,6 +68,9 @@ func (e *DuckDBQueryEngine) Query(ctx context.Context, datasetRoot string, reque
 		return QueryResult{}, ctx.Err()
 	}
 
+	if err := VerifyDataset(datasetRoot, request.DatasetID); err != nil {
+		return QueryResult{}, err
+	}
 	manifests, err := LoadManifests(datasetRoot)
 	if err != nil {
 		return QueryResult{}, err

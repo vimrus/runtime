@@ -536,7 +536,9 @@ func TestBridgePortsMustDiffer(t *testing.T) {
 func TestOLAPValidationAndEnvironment(t *testing.T) {
 	config := DefaultForRoot("/opt/zentao")
 	config.OLAP.Enabled = true
-	config.OLAP.BridgePort = 8083
+	if config.OLAP.BridgePort != 8049 {
+		t.Fatalf("unexpected default OLAP bridge port: %d", config.OLAP.BridgePort)
+	}
 	if err := config.Validate(); err != nil {
 		t.Fatalf("valid OLAP config must be accepted: %v", err)
 	}

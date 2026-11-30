@@ -10,13 +10,14 @@ fi
 readonly artifact_root="$1"
 readonly repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly runtime_bin="${artifact_root}/bin/zentao"
-readonly php_bin="${artifact_root}/php/bin/php"
-readonly libphp="${artifact_root}/php/lib/libphp.so"
-readonly loader="${artifact_root}/php/lib/ioncube/ioncube_loader_lin_8.4_ts.so"
+readonly daemon_bin="${artifact_root}/bin/zentao-daemon"
+readonly php_bin="${artifact_root}/bin/php/bin/php"
+readonly libphp="${artifact_root}/bin/php/lib/libphp.so"
+readonly loader="${artifact_root}/bin/php/lib/ioncube/ioncube_loader_lin_8.4_ts.so"
 readonly config_template="${artifact_root}/config/runtime.example.toml"
 readonly process_sdk="${artifact_root}/lib/php/runtime-process.php"
 
-for required in "${runtime_bin}" "${php_bin}" "${libphp}" "${loader}" "${artifact_root}/config/php.ini" "${config_template}" "${process_sdk}"; do
+for required in "${runtime_bin}" "${daemon_bin}" "${php_bin}" "${libphp}" "${loader}" "${artifact_root}/config/php/php.ini" "${config_template}" "${process_sdk}"; do
     if [[ ! -f "${required}" ]]; then
         echo "missing artifact file: ${required}" >&2
         exit 1
@@ -24,13 +25,16 @@ for required in "${runtime_bin}" "${php_bin}" "${libphp}" "${loader}" "${artifac
 done
 
 for removed in \
-    "${artifact_root}/php/bin/phpdbg" \
-    "${artifact_root}/php/bin/phpize" \
-    "${artifact_root}/php/bin/php-config" \
-    "${artifact_root}/php/include" \
-    "${artifact_root}/php/lib/php/build"; do
+    "${artifact_root}/bin/php/bin/phpdbg" \
+    "${artifact_root}/bin/php/bin/phpize" \
+    "${artifact_root}/bin/php/bin/php-config" \
+    "${artifact_root}/bin/php/include" \
+    "${artifact_root}/bin/php/lib/php/build" \
+    "${artifact_root}/php" \
+    "${artifact_root}/config/php.ini" \
+    "${artifact_root}/config/conf.d"; do
     if [[ -e "${removed}" ]]; then
-        echo "development-only artifact was not trimmed: ${removed}" >&2
+        echo "unexpected or development-only artifact is present: ${removed}" >&2
         exit 1
     fi
 done
@@ -66,7 +70,7 @@ fi
 
 runpath=$(readelf -d "${runtime_bin}" | awk -F'[][]' '/(RPATH|RUNPATH)/ {print $2}')
 case "${runpath}" in
-    *'$ORIGIN/../php/lib'*) ;;
+    *'$ORIGIN/php/lib'*) ;;
     *)
     echo "runtime binary must use a relative PHP library RUNPATH" >&2
     echo "found library path: ${runpath:-<none>}" >&2

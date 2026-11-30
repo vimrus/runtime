@@ -110,10 +110,11 @@ runtime/
       prepare-context.sh
       verify-image.sh
   config/
-    common/
-      runtime.yml
-      caddy-base.json
+    runtime/
+      runtime.toml
+    php/
       php.ini
+      conf.d/
     linux/
     windows/
     mysql/
@@ -295,10 +296,10 @@ packaging/runtime/third-party/dm8/
 - Dockerfile 必须执行 `sha256sum --check --strict SHA256SUMS`；
   DM 目录按 `LOADER_ARCH`（amd64/arm64）选择 `linux-<arch>`。
 - 扩展装载到
-  `/opt/zentao/php/lib/php/extensions/no-debug-zts-20240924/`。
+  `/opt/zentao/bin/php/lib/php/extensions/no-debug-zts-20240924/`。
 - DM 客户端默认从 `/etc/dm_svc.conf` 读取 `TIME_ZONE/LANGUAGE/CHAR_CODE`
   等全局参数；Docker 镜像写入 `/etc/dm_svc.conf` 并把同一文件放到
-  `/opt/zentao/config/dm_svc.conf`，Runtime 入口给 PHP 进程设置
+  `/opt/zentao/config/php/dm_svc.conf`，Runtime 入口给 PHP 进程设置
   `DM_SVC_PATH=<installRoot>/config`，原生/信创部署不需要 root 权限写
   `/etc`。Runtime 启动会自检该文件，缺失时自动写入默认内容（已有文件不
   覆盖），用户无需手工配置。缺 `CHAR_CODE=(PG_UTF8)` 会出现中文乱码，缺
@@ -500,7 +501,7 @@ PHP 8.4 的 OPcache 作为 `opcache.so` / `php_opcache.dll` 构建并显式加�
 ./configure \
   --prefix="$PHP_PREFIX" \
   --with-config-file-path="$RUNTIME_ROOT/config" \
-  --with-config-file-scan-dir="$RUNTIME_ROOT/config/conf.d" \
+  --with-config-file-scan-dir="$RUNTIME_ROOT/config/php/conf.d" \
   --enable-embed=shared \
   --enable-zts \
   --disable-zend-signals \
@@ -585,17 +586,18 @@ DuckDB 优先静态链接到 `zentao-runtime`；若目标平台或官方 Binding
 
 ```text
 stage/
-  runtime/
-    bin/zentao-runtime
-    bin/php
-    lib/libphp.so
-    lib/php/extensions/
+  bin/
+    zentao-runtime
+    php/
+      bin/php
+      lib/libphp.so
+      lib/php/extensions/
   config/
-    runtime.yml
-    caddy-base.json
-    php.ini
-    conf.d/00-ioncube.ini
-    conf.d/10-opcache.ini
+    runtime.toml
+    php/
+      php.ini
+      conf.d/00-ioncube.ini
+      conf.d/10-opcache.ini
   lib/php/runtime-process.php  # Runtime-owned Process RPC SDK
   observability/         # 安装后创建，staging 中保持为空
   spool/observability/   # 安装后创建且必须位于本地持久盘
@@ -662,19 +664,20 @@ FrankenPHP 官方 Windows 构建会链接 `php8ts` 和 `php8embed`，并使用 C
 
 ```text
 stage/
-  runtime/
+  bin/
     zentao-runtime.exe
-    php.exe
-    php8ts.dll
-    php8embed.lib or required runtime files
-    ext/*.dll
-    dependent runtime DLLs
+    php/
+      php.exe
+      php8ts.dll
+      php8embed.lib or required runtime files
+      ext/*.dll
+      dependent runtime DLLs
   config/
-    runtime.yml
-    caddy-base.json
-    php.ini
-    conf.d/00-ioncube.ini
-    conf.d/10-opcache.ini
+    runtime.toml
+    php/
+      php.ini
+      conf.d/00-ioncube.ini
+      conf.d/10-opcache.ini
   service/
     zentao-runtime-service.xml
   licenses/

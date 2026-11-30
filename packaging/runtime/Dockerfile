@@ -3,6 +3,7 @@ ARG RUNTIME_IMAGE=mcr.microsoft.com/mirror/docker/library/debian:bookworm-slim
 FROM ${BUILDER_IMAGE} AS builder
 ARG DEBIAN_MIRROR=http://deb.debian.org/debian
 ARG DEBIAN_SECURITY_MIRROR=http://deb.debian.org/debian-security
+ARG ZENTAO_DAEMON_VERSION=1.0.0
 
 # Apply the configured Debian mirrors before the first apt step: the base
 # image points at deb.debian.org, which is not reliably reachable from every
@@ -72,9 +73,9 @@ RUN curl --fail --location --retry 3 --output php.tar.xz "${PHP_URL}" \
     && cd "php-${PHP_VERSION}" \
     && if [ "${LOADER_ARCH}" = "amd64" ]; then patch --forward --fuzz=0 -p1 < /build/php-ioncube.patch; fi \
     && ./configure \
-        --prefix=/opt/zentao/php \
-        --with-config-file-path=/opt/zentao/config \
-        --with-config-file-scan-dir=/opt/zentao/config/conf.d \
+        --prefix=/opt/zentao/bin/php \
+        --with-config-file-path=/opt/zentao/config/php \
+        --with-config-file-scan-dir=/opt/zentao/config/php/conf.d \
         --with-libdir=${PHP_LIBDIR} \
         --enable-embed=shared \
         --enable-zts \
@@ -101,13 +102,13 @@ RUN curl --fail --location --retry 3 --output php.tar.xz "${PHP_URL}" \
     && make -j"$(nproc)" \
     && make install
 
-RUN mkdir -p /opt/zentao/php/lib/ioncube \
+RUN mkdir -p /opt/zentao/bin/php/lib/ioncube \
     && curl --fail --location --retry 3 --output ioncube.tar.gz "${IONCUBE_URL}" \
     && echo "${IONCUBE_ARCHIVE_SHA256}  ioncube.tar.gz" | sha256sum --check --strict \
     && tar -xzf ioncube.tar.gz \
     && echo "${IONCUBE_LOADER_SHA256}  ioncube/${IONCUBE_LOADER}" | sha256sum --check --strict \
-    && cp "ioncube/${IONCUBE_LOADER}" /opt/zentao/php/lib/ioncube/ \
-    && readelf -Ws "/opt/zentao/php/lib/ioncube/${IONCUBE_LOADER}" \
+    && cp "ioncube/${IONCUBE_LOADER}" /opt/zentao/bin/php/lib/ioncube/ \
+    && readelf -Ws "/opt/zentao/bin/php/lib/ioncube/${IONCUBE_LOADER}" \
         | awk '$7 == "UND" && $8 ~ /^zend_signal/ {print $8}' \
         | sort -u \
         > /tmp/ioncube-loader-symbols.txt \
@@ -127,8 +128,8 @@ RUN echo "building phpredis ${PHPREDIS_COMMIT}" \
     && mkdir -p /build/phpredis \
     && tar -xzf /build/phpredis.tar.gz -C /build/phpredis --strip-components=1 \
     && cd /build/phpredis \
-    && /opt/zentao/php/bin/phpize \
-    && ./configure --with-php-config=/opt/zentao/php/bin/php-config \
+    && /opt/zentao/bin/php/bin/phpize \
+    && ./configure --with-php-config=/opt/zentao/bin/php/bin/php-config \
     && make -j"$(nproc)" \
     && make install \
     && rm -rf /build/phpredis /build/phpredis.tar.gz
@@ -142,8 +143,8 @@ RUN echo "building apcu ${APCU_COMMIT}" \
     && mkdir -p /build/apcu \
     && tar -xzf /build/apcu.tar.gz -C /build/apcu --strip-components=1 \
     && cd /build/apcu \
-    && /opt/zentao/php/bin/phpize \
-    && ./configure --with-php-config=/opt/zentao/php/bin/php-config \
+    && /opt/zentao/bin/php/bin/phpize \
+    && ./configure --with-php-config=/opt/zentao/bin/php/bin/php-config \
     && make -j"$(nproc)" \
     && make install \
     && rm -rf /build/apcu /build/apcu.tar.gz
@@ -151,38 +152,38 @@ RUN echo "building apcu ${APCU_COMMIT}" \
 RUN cd /build/dm8 \
     && sha256sum --check --strict SHA256SUMS \
     && strings "php-8.4-zts/linux-${LOADER_ARCH}/php84ts_pdo_dm.so" | grep -q 'API20240924,TS' \
-    && mkdir -p /opt/zentao/php/lib/php/extensions/no-debug-zts-20240924 /opt/zentao/php/lib/dependencies \
-    && cp "php-8.4-zts/linux-${LOADER_ARCH}/php84ts_pdo_dm.so" /opt/zentao/php/lib/php/extensions/no-debug-zts-20240924/pdo_dm.so \
-    && cp "dpi/linux-${LOADER_ARCH}/libdmdpi.so" "dpi/linux-${LOADER_ARCH}"/components/*.so /opt/zentao/php/lib/ \
-    && cp "dpi/linux-${LOADER_ARCH}"/dependencies/libcrypto.so "dpi/linux-${LOADER_ARCH}"/dependencies/libssl.so /opt/zentao/php/lib/dependencies/
+    && mkdir -p /opt/zentao/bin/php/lib/php/extensions/no-debug-zts-20240924 /opt/zentao/bin/php/lib/dependencies \
+    && cp "php-8.4-zts/linux-${LOADER_ARCH}/php84ts_pdo_dm.so" /opt/zentao/bin/php/lib/php/extensions/no-debug-zts-20240924/pdo_dm.so \
+    && cp "dpi/linux-${LOADER_ARCH}/libdmdpi.so" "dpi/linux-${LOADER_ARCH}"/components/*.so /opt/zentao/bin/php/lib/ \
+    && cp "dpi/linux-${LOADER_ARCH}"/dependencies/libcrypto.so "dpi/linux-${LOADER_ARCH}"/dependencies/libssl.so /opt/zentao/bin/php/lib/dependencies/
 
-COPY packaging/runtime/php.ini /opt/zentao/config/php.ini
-COPY packaging/runtime/dm_svc.conf /opt/zentao/config/dm_svc.conf
+COPY packaging/runtime/php.ini /opt/zentao/config/php/php.ini
+COPY packaging/runtime/dm_svc.conf /opt/zentao/config/php/dm_svc.conf
 COPY config/runtime.example.toml /opt/zentao/config/runtime.example.toml
 COPY php /opt/zentao/lib/php
-RUN mkdir -p /opt/zentao/config/conf.d /opt/zentao/bin \
-    && /opt/zentao/php/bin/php -n -l /opt/zentao/lib/php/runtime-process.php \
-    && export LD_LIBRARY_PATH=/opt/zentao/php/lib \
-    && test "$(/opt/zentao/php/bin/php-config --vernum)" -ge 80400 \
-    && sed 's#\${ZENTAO_RUNTIME_PHP_ROOT}#/opt/zentao#g' /opt/zentao/config/php.ini > /tmp/php.ini \
-    && if ! /opt/zentao/php/bin/php -c /tmp/php.ini -r 'exit(extension_loaded("Zend OPcache") && ini_get("opcache.enable") == "1" ? 0 : 1);'; then \
-        /opt/zentao/php/bin/php -c /tmp/php.ini -v; \
-        /opt/zentao/php/bin/php -c /tmp/php.ini -m; \
-        /opt/zentao/php/bin/php -c /tmp/php.ini -i | grep -E '^(opcache|Zend OPcache)'; \
+RUN mkdir -p /opt/zentao/config/php/conf.d /opt/zentao/bin \
+    && /opt/zentao/bin/php/bin/php -n -l /opt/zentao/lib/php/runtime-process.php \
+    && export LD_LIBRARY_PATH=/opt/zentao/bin/php/lib \
+    && test "$(/opt/zentao/bin/php/bin/php-config --vernum)" -ge 80400 \
+    && sed 's#\${ZENTAO_RUNTIME_PHP_ROOT}#/opt/zentao#g' /opt/zentao/config/php/php.ini > /tmp/php.ini \
+    && if ! /opt/zentao/bin/php/bin/php -c /tmp/php.ini -r 'exit(extension_loaded("Zend OPcache") && ini_get("opcache.enable") == "1" ? 0 : 1);'; then \
+        /opt/zentao/bin/php/bin/php -c /tmp/php.ini -v; \
+        /opt/zentao/bin/php/bin/php -c /tmp/php.ini -m; \
+        /opt/zentao/bin/php/bin/php -c /tmp/php.ini -i | grep -E '^(opcache|Zend OPcache)'; \
         exit 1; \
     fi
 
-RUN export LD_LIBRARY_PATH=/opt/zentao/php/lib \
-    && /opt/zentao/php/bin/php -c /tmp/php.ini -r 'exit(extension_loaded("redis") ? 0 : 1);'
+RUN export LD_LIBRARY_PATH=/opt/zentao/bin/php/lib \
+    && /opt/zentao/bin/php/bin/php -c /tmp/php.ini -r 'exit(extension_loaded("redis") ? 0 : 1);'
 
-RUN export LD_LIBRARY_PATH=/opt/zentao/php/lib \
-    && /opt/zentao/php/bin/php -c /tmp/php.ini -r 'exit(extension_loaded("apcu") && ini_get("apc.enabled") == "1" ? 0 : 1);'
+RUN export LD_LIBRARY_PATH=/opt/zentao/bin/php/lib \
+    && /opt/zentao/bin/php/bin/php -c /tmp/php.ini -r 'exit(extension_loaded("apcu") && ini_get("apc.enabled") == "1" ? 0 : 1);'
 
-RUN export LD_LIBRARY_PATH=/opt/zentao/php/lib \
-    && /opt/zentao/php/bin/php -c /tmp/php.ini -r 'exit(extension_loaded("pdo_dm") && in_array("dm", PDO::getAvailableDrivers(), true) ? 0 : 1);' \
-    && /opt/zentao/php/bin/php -c /tmp/php.ini -r 'try { new PDO("dm:host=127.0.0.1;port=5236", "SYSDBA", "x", [PDO::ATTR_TIMEOUT=>2]); exit(2); } catch (Throwable $e) { $m = $e->getMessage(); exit((strpos($m, "-70089") !== false || stripos($m, "is missing") !== false || stripos($m, "Unable to load") !== false) ? 3 : 0); }'
+RUN export LD_LIBRARY_PATH=/opt/zentao/bin/php/lib \
+    && /opt/zentao/bin/php/bin/php -c /tmp/php.ini -r 'exit(extension_loaded("pdo_dm") && in_array("dm", PDO::getAvailableDrivers(), true) ? 0 : 1);' \
+    && /opt/zentao/bin/php/bin/php -c /tmp/php.ini -r 'try { new PDO("dm:host=127.0.0.1;port=5236", "SYSDBA", "x", [PDO::ATTR_TIMEOUT=>2]); exit(2); } catch (Throwable $e) { $m = $e->getMessage(); exit((strpos($m, "-70089") !== false || stripos($m, "is missing") !== false || stripos($m, "Unable to load") !== false) ? 3 : 0); }'
 
-RUN nm -D /opt/zentao/php/lib/libphp.so \
+RUN nm -D /opt/zentao/bin/php/lib/libphp.so \
         | awk '$3 ~ /^zend_signal_(globals_id|globals_offset|handler_unblock)$/ {print $3}' \
         | sort -u \
         > /tmp/libphp-signal-symbols.txt \
@@ -216,30 +217,38 @@ RUN go test ./internal/config ./internal/lifecycle ./internal/health ./internal/
 
 RUN go test -tags duckdb ./internal/observability/duckdb
 RUN go test -tags duckdb ./internal/olap
+RUN go test -tags duckdb ./internal/olapapp
 RUN go test -tags duckdb internal/web/olap.go internal/web/olap_test.go internal/web/olap_integration_duckdb_test.go
-RUN export CGO_CFLAGS="$(/opt/zentao/php/bin/php-config --includes)" \
-    && export CGO_LDFLAGS="-L/opt/zentao/php/lib -Wl,-rpath,\$ORIGIN/../php/lib,--disable-new-dtags -lphp $(/opt/zentao/php/bin/php-config --ldflags) $(/opt/zentao/php/bin/php-config --libs)" \
+RUN export CGO_CFLAGS="$(/opt/zentao/bin/php/bin/php-config --includes)" \
+    && export CGO_LDFLAGS="-L/opt/zentao/bin/php/lib -Wl,-rpath,\$ORIGIN/php/lib,--disable-new-dtags -lphp $(/opt/zentao/bin/php/bin/php-config --ldflags) $(/opt/zentao/bin/php/bin/php-config --libs)" \
     && go build \
         -tags "duckdb nobadger nomysql nopgx nowatcher nobrotli nomercure" \
         -ldflags "-s -w -X main.runtimeVersion=runtime -X main.frankenPHPVersion=${FRANKENPHP_VERSION} -X main.caddyVersion=${CADDY_VERSION}" \
         -o /opt/zentao/bin/zentao \
         ./cmd/zentao-runtime
+RUN export CGO_CFLAGS="$(/opt/zentao/bin/php/bin/php-config --includes)" \
+    && export CGO_LDFLAGS="-L/opt/zentao/bin/php/lib -Wl,-rpath,\$ORIGIN/php/lib,--disable-new-dtags $(/opt/zentao/bin/php/bin/php-config --ldflags) $(/opt/zentao/bin/php/bin/php-config --libs)" \
+    && go build \
+        -tags "duckdb nobadger nomysql nopgx nowatcher nobrotli nomercure" \
+        -ldflags "-s -w -X main.version=${ZENTAO_DAEMON_VERSION}" \
+        -o /opt/zentao/bin/zentao-daemon \
+        ./cmd/zentao-daemon
 
 RUN bash /build/bundle-runtime-libs.sh /opt/zentao
-RUN patchelf --force-rpath --set-rpath '$ORIGIN/../lib' /opt/zentao/php/bin/php
+RUN patchelf --force-rpath --set-rpath '$ORIGIN/../lib' /opt/zentao/bin/php/bin/php
 
-RUN export LD_LIBRARY_PATH=/opt/zentao/php/lib \
-    && /opt/zentao/php/bin/php -c /tmp/php.ini -r 'exit(extension_loaded("pdo_dm") && in_array("dm", PDO::getAvailableDrivers(), true) ? 0 : 1);' \
-    && /opt/zentao/php/bin/php -c /tmp/php.ini -r 'try { new PDO("dm:host=127.0.0.1;port=5236", "SYSDBA", "x", [PDO::ATTR_TIMEOUT=>2]); exit(2); } catch (Throwable $e) { $m = $e->getMessage(); exit((strpos($m, "-70089") !== false || stripos($m, "is missing") !== false || stripos($m, "Unable to load") !== false) ? 3 : 0); }'
+RUN export LD_LIBRARY_PATH=/opt/zentao/bin/php/lib \
+    && /opt/zentao/bin/php/bin/php -c /tmp/php.ini -r 'exit(extension_loaded("pdo_dm") && in_array("dm", PDO::getAvailableDrivers(), true) ? 0 : 1);' \
+    && /opt/zentao/bin/php/bin/php -c /tmp/php.ini -r 'try { new PDO("dm:host=127.0.0.1;port=5236", "SYSDBA", "x", [PDO::ATTR_TIMEOUT=>2]); exit(2); } catch (Throwable $e) { $m = $e->getMessage(); exit((strpos($m, "-70089") !== false || stripos($m, "is missing") !== false || stripos($m, "Unable to load") !== false) ? 3 : 0); }'
 
 RUN find \
-        /opt/zentao/php/include \
-        /opt/zentao/php/lib/php/build \
-        /opt/zentao/php/php \
+        /opt/zentao/bin/php/include \
+        /opt/zentao/bin/php/lib/php/build \
+        /opt/zentao/bin/php/php \
         -depth -delete \
-    && unlink /opt/zentao/php/bin/phpdbg \
-    && unlink /opt/zentao/php/bin/phpize \
-    && unlink /opt/zentao/php/bin/php-config
+    && unlink /opt/zentao/bin/php/bin/phpdbg \
+    && unlink /opt/zentao/bin/php/bin/phpize \
+    && unlink /opt/zentao/bin/php/bin/php-config
 
 FROM ${RUNTIME_IMAGE} AS runtime
 ARG DEBIAN_MIRROR=http://deb.debian.org/debian
@@ -271,7 +280,7 @@ RUN mkdir -p /opt/zentao/logs
 COPY --from=builder /opt/zentao /opt/zentao
 COPY packaging/runtime/dm_svc.conf /etc/dm_svc.conf
 COPY --chmod=0755 packaging/docker/healthcheck.sh /opt/zentao/packaging/docker/healthcheck.sh
-ENV PATH="/opt/zentao/bin:/opt/zentao/php/bin:${PATH}"
+ENV PATH="/opt/zentao/bin:/opt/zentao/bin/php/bin:${PATH}"
 ENTRYPOINT ["/opt/zentao/bin/zentao"]
 
 FROM scratch AS artifact

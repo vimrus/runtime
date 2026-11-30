@@ -17,7 +17,7 @@ const (
 	SchemaVersion                  = 1
 	DefaultQueueBridgePort         = 8081
 	DefaultObservabilityBridgePort = 8082
-	DefaultOLAPBridgePort          = 8083
+	DefaultOLAPBridgePort          = 8049
 	loopbackBridgeHost             = "127.0.0.1"
 )
 

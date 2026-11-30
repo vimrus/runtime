@@ -95,24 +95,24 @@ DuckDB 负责列式编码、压缩、Parquet 读取和分析查询。Runtime 负
 ```text
 observability/
   metrics/
-    schema=v1/
-      date=2026-08-18/
-        hour=10/
-          node=node-a/
-            part-<batchID>.parquet
-          node=node-b/
-            part-<batchID>.parquet
+    date=2026-08-18/
+      hour=10/
+        node=node-a/
+          part-<batchID>.parquet
+        node=node-b/
+          part-<batchID>.parquet
   logs/
-    schema=v1/
-      date=2026-08-18/
-        hour=10/
-          node=node-a/
-            part-<batchID>.parquet
-          node=node-b/
-            part-<batchID>.parquet
+    date=2026-08-18/
+      hour=10/
+        node=node-a/
+          part-<batchID>.parquet
+        node=node-b/
+          part-<batchID>.parquet
 ```
 
-目录使用 Hive partitioning 命名，使 DuckDB 可以从路径读取 `schema`、`date`、`hour` 和 `node`，并根据查询条件进行文件裁剪。
+目录使用 Hive partitioning 命名，使 DuckDB 可以从路径读取 `date`、`hour` 和
+`node`，并根据查询条件进行文件裁剪。Schema 版本保存在每条事件的
+`schemaVersion` 字段和上报协议中，不作为目录层重复表达。
 
 应用级隔离：`observability.datasetRoot` 只承载 Runtime 自身的遥测（访问/运行
 日志与自监控指标）；每个应用的事件写入该应用自己的数据集
@@ -234,7 +234,9 @@ DuckDB/Parquet 写入失败不能回滚已经提交的业务事务，也不能�
 
 任一时间、行数或大小阈值达到即封闭批次。错误日志可以触发提前刷新，但不能每条错误生成一个文件。具体默认值必须根据实际流量和 NFS 性能压测调整。
 
-封闭批次必须先按数据类型、Schema、UTC 日期、UTC 小时和 nodeID 分组；一个 Parquet 文件不能跨越目录声明的日期或小时分区。迟到事件仍写入其 `eventTime` 对应的历史分区。
+封闭批次必须先按数据类型、UTC 日期、UTC 小时和 nodeID 分组；一个 Parquet
+文件不能跨越目录声明的日期或小时分区。Schema 版本写入事件字段和上报协议，
+不作为目录分区。迟到事件仍写入其 `eventTime` 对应的历史分区。
 
 ### 7.2 Batch ID
 
@@ -369,7 +371,7 @@ Runtime 为受支持的查询构建结构化 SQL，例如：
 ```sql
 SELECT *
   FROM read_parquet(
-       '/shared/observability/logs/schema=v1/date=2026-08-18/hour=10/node=*/part-*.parquet',
+       '/shared/observability/logs/date=2026-08-18/hour=10/node=*/part-*.parquet',
        hive_partitioning = true,
        union_by_name = true
   )

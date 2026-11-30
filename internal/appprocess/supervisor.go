@@ -424,7 +424,6 @@ func (w *processWorker) environment(instanceID, workerToken string) []string {
 	setDefault(values, "ZT_DATA_ROOT", w.app.DataDir)
 	setDefault(values, "ZT_TMP_ROOT", w.app.TmpDir)
 	setDefault(values, "ZT_SESSION_PATH", filepath.Join(w.app.DataDir, "session"))
-	setDefault(values, "ZT_APISESSION_PATH", filepath.Join(w.app.DataDir, "apisession"))
 	setDefault(values, "ZT_BACKUP_PATH", filepath.Join(w.app.DataDir, "backup"))
 	setDefault(values, "ZENTAO_LOG_DIR", filepath.Join(w.app.ObservabilityDir(), "raw-logs"))
 

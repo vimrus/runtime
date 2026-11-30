@@ -236,7 +236,7 @@ sockets
 ionCube 必须先于其他 Zend 扩展加载，例如：
 
 ```ini
-zend_extension=/opt/zentao/runtime/extensions/ioncube_loader_lin_8.4_ts.so
+zend_extension=/opt/zentao/bin/php/lib/ioncube/ioncube_loader_lin_8.4_ts.so
 zend_extension=opcache
 ```
 
@@ -310,19 +310,25 @@ module 负责 FrankenPHP Init/Shutdown 时，Host 不得重复直接调用相同
 建议将 Runtime、应用代码和持久数据分离：
 
 ```text
-runtime/                 zentao-runtime、PHP、扩展和共享库
+bin/zentao               Runtime 主程序
+bin/php/                 PHP、扩展和共享库
+bin/mysql/               Full 版 MySQL 程序（可选）
 app/zentaopms/           当前禅道主应用
 app/<other>/             其他独立应用（可选）
-config/                  Runtime 配置、Caddy JSON 基线、php.ini
+config/                  Runtime 配置
+config/php/              php.ini、conf.d 和达梦客户端配置
+config/mysql/            Full 版 MySQL 配置
 data/                    附件及其他持久数据
 observability/           本地或 NFS 指标/日志 Parquet 数据集
 spool/observability/     NFS 故障期间的有界本地批次暂存，不能放在共享 NFS
-mysql/                   Full 版 MySQL 程序与数据
 logs/                    Web、PHP、Scheduler、MySQL 日志
 backups/                 数据库、附件和配置备份
 licenses/                第三方许可证
 manifest.json            构建和组件版本信息
 ```
+
+组件可执行程序统一放在 `bin/<组件>/`，组件配置统一放在
+`config/<组件>/`；`data/` 只承载持久运行数据。
 
 应用升级不得覆盖持久数据目录、用户配置和数据库目录。
 
@@ -410,7 +416,7 @@ CI 必须分别执行 MySQL 和 PostgreSQL 的以下测试：
 
 - Session 遵循 PHP `php.ini`；单机默认使用本地文件，多节点由部署方配置共享 NFS 文件或外部 Redis。
 - Runtime 不保存 Session，只负责配置一致性检查和通过 PHP 探针诊断实际 Handler；NFS/Redis 的高可用由部署方负责。
-- 文件 Session 必须尊重显式 `session.save_path`，API `apisession` 也不能在多节点下回退本地目录。
+- 文件 Session 必须尊重显式 `session.save_path`；长期 `at_` API Token 使用数据库认证，不创建独立 API Session 目录。
 - 附件由所有应用节点挂载同一个 NFSv4.1 文件系统。
 - DuckDB 不共享 `.duckdb` 文件；两个节点在 NFS 上共享指标/日志 Parquet 数据集，并只向各自的节点分区发布不可变 part 文件。
 - 节点 Runtime 配置分别维护，通过共享业务数据库/表前缀、Release ID、Schema 代数和配置指纹发现漂移。

@@ -53,15 +53,15 @@ PHP 8.4 ZTS，API 号 `20240924`（`php84ts_pdo_dm.so` 内嵌
 
 ## 部署位置（Docker 镜像 / artifact）
 
-- `php84ts_pdo_dm.so` → `/opt/zentao/php/lib/php/extensions/no-debug-zts-20240924/pdo_dm.so`
+- `php84ts_pdo_dm.so` → `/opt/zentao/bin/php/lib/php/extensions/no-debug-zts-20240924/pdo_dm.so`
   （按扩展名规范改名为 `pdo_dm.so`）
-- `libdmdpi.so` + `components/*.so` → `/opt/zentao/php/lib/`
+- `libdmdpi.so` + `components/*.so` → `/opt/zentao/bin/php/lib/`
   （php CLI RPATH `$ORIGIN/../lib`、libdmdpi 的 `$ORIGIN` 均指向该目录，
   组件之间按 DT_RPATH `$ORIGIN` 互相解析）
-- `dependencies/*.so` → `/opt/zentao/php/lib/dependencies/`
+- `dependencies/*.so` → `/opt/zentao/bin/php/lib/dependencies/`
   （libdmdpi 的 DT_RPATH 含 `$ORIGIN/dependencies`）
 - `packaging/runtime/php.ini` 启用
-  `extension=${ZENTAO_RUNTIME_PHP_ROOT}/php/lib/php/extensions/no-debug-zts-20240924/pdo_dm.so`
+  `extension=${ZENTAO_RUNTIME_PHP_ROOT}/bin/php/lib/php/extensions/no-debug-zts-20240924/pdo_dm.so`
 
 ## dm_svc.conf
 
@@ -74,10 +74,10 @@ CHAR_CODE=(PG_UTF8)
 ```
 
 - Docker 镜像：构建时写入 `/etc/dm_svc.conf`，同时放入
-  `/opt/zentao/config/dm_svc.conf`；
+  `/opt/zentao/config/php/dm_svc.conf`；
 - 非 Docker（原生/信创）部署：Runtime 进程启动时通过环境变量
   `DM_SVC_PATH=<installRoot>/config` 指向同文件，不需要 root 权限写 `/etc`；
-- Runtime 启动会自检 `<installRoot>/config/dm_svc.conf`：随包已有或用户
+- Runtime 启动会自检 `<installRoot>/config/php/dm_svc.conf`：随包已有或用户
   自定义时保留原样，缺失时自动写入上面的默认内容（`zentao serve` 与
   `zentao php` 都会执行），因此用户无需手动创建任何文件即可让 DM PDO
   读到时区/语言/字符集配置。

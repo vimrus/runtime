@@ -29,7 +29,10 @@ const (
 )
 
 type Config struct {
-	Binary         string
+	Binary string
+	// ConfigFile is an optional my.cnf passed through --defaults-file.
+	// When empty, mysqld runs with --no-defaults.
+	ConfigFile     string
 	DataDir        string
 	SocketPath     string
 	Port           int
@@ -74,6 +77,12 @@ func New(config Config) (*Supervisor, error) {
 	if config.SecretsFile == "" {
 		config.SecretsFile = filepath.Join(config.DataDir, "..", "secrets", "mysql-root")
 	}
+	if config.ConfigFile != "" {
+		info, err := os.Stat(config.ConfigFile)
+		if err != nil || info.IsDir() {
+			return nil, fmt.Errorf("mysql config file is unavailable: %s", config.ConfigFile)
+		}
+	}
 	if err := os.MkdirAll(filepath.Dir(config.SecretsFile), 0o700); err != nil {
 		return nil, err
 	}
@@ -112,12 +121,12 @@ func (s *Supervisor) Initialize(ctx context.Context) error {
 			return err
 		}
 	}
-	args := append([]string{
-		"--no-defaults",
+	args := append(s.defaultArgs(),
 		"--initialize-insecure",
-		"--datadir=" + s.config.DataDir,
-		"--log-error=" + s.config.LogPath,
-	}, s.config.InitializeArgs...)
+		"--datadir="+s.config.DataDir,
+		"--log-error="+s.config.LogPath,
+	)
+	args = append(args, s.config.InitializeArgs...)
 	command := exec.CommandContext(ctx, s.config.Binary, args...)
 	output, err := command.CombinedOutput()
 	if err != nil {
@@ -167,14 +176,13 @@ func (s *Supervisor) Start(ctx context.Context) error {
 		s.mu.Unlock()
 		return err
 	}
-	args := []string{
-		"--no-defaults",
-		"--datadir=" + s.config.DataDir,
-		"--socket=" + s.config.SocketPath,
-		"--port=" + fmt.Sprintf("%d", s.config.Port),
+	args := append(s.defaultArgs(),
+		"--datadir="+s.config.DataDir,
+		"--socket="+s.config.SocketPath,
+		"--port="+fmt.Sprintf("%d", s.config.Port),
 		"--bind-address=127.0.0.1",
-		"--log-error=" + s.config.LogPath,
-	}
+		"--log-error="+s.config.LogPath,
+	)
 	if s.initFile != "" {
 		args = append(args, "--init-file="+s.initFile)
 	}
@@ -313,6 +321,13 @@ func (s *Supervisor) Start(ctx context.Context) error {
 	s.cmd = nil
 	s.mu.Unlock()
 	return fmt.Errorf("mysql startup exceeded %s", s.config.StartupTimeout)
+}
+
+func (s *Supervisor) defaultArgs() []string {
+	if s.config.ConfigFile == "" {
+		return []string{"--no-defaults"}
+	}
+	return []string{"--defaults-file=" + s.config.ConfigFile}
 }
 
 // Stop asks mysqld to shut down gracefully and waits within the configured

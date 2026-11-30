@@ -96,7 +96,7 @@ func BuildCount(config Config, options Options) (string, []any, error) {
 	if options.Kind == observability.KindMetrics {
 		kind = "metrics"
 	}
-	root := config.DatasetRoot + "/" + kind + "/schema=v1"
+	root := config.DatasetRoot + "/" + kind
 	root = strings.ReplaceAll(root, "'", "''")
 	template := "SELECT COUNT(*) AS total_count FROM read_parquet('" + root + "/date=*/hour=*/node=*/part-*.parquet', hive_partitioning=true, union_by_name=true) WHERE " + where
 	return template, params, nil
@@ -170,7 +170,7 @@ func buildWhere(config Config, options Options) (string, []any, int, error) {
 }
 
 func buildLogsTemplate(config Config, where string, params []any, limit int, offset int) string {
-	root := config.DatasetRoot + "/logs/schema=v1"
+	root := config.DatasetRoot + "/logs"
 	root = strings.ReplaceAll(root, "'", "''")
 	template := "SELECT eventTime, eventID, node, source, level, message, traceID, fields FROM read_parquet('" +
 		root + "/date=*/hour=*/node=*/part-*.parquet', hive_partitioning=true, union_by_name=true) WHERE " + where +
@@ -182,7 +182,7 @@ func buildLogsTemplate(config Config, where string, params []any, limit int, off
 }
 
 func buildMetricsTemplate(config Config, options Options, where string, params []any, limit int) string {
-	root := config.DatasetRoot + "/metrics/schema=v1"
+	root := config.DatasetRoot + "/metrics"
 	root = strings.ReplaceAll(root, "'", "''")
 	_ = options
 	_ = params

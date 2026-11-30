@@ -9,7 +9,11 @@
 ```text
 server_root/
   bin/zentao
+  bin/php/
   config/
+    php/
+      php.ini
+      conf.d/
   apps/demo-1.0.0/
     www/index.php
 ```

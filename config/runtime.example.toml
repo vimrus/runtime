@@ -58,8 +58,8 @@ maxHeaderBytes = 16384
 # Every application keeps its own database environment, data, session and temp
 # roots. Explicit env values win over the generated defaults
 # (ZT_WEB_ROOT, ZT_APP_ID, ZT_DATA_ROOT, ZT_TMP_ROOT, ZT_SESSION_PATH,
-# ZT_APISESSION_PATH, ZT_BACKUP_PATH, ZENTAO_LOG_DIR). When observability is
-# enabled, every application also receives its own
+# ZT_BACKUP_PATH, ZENTAO_LOG_DIR). When observability is enabled, every
+# application also receives its own
 # ZENTAO_OBSERVABILITY_URL/TOKEN and, when the read-only query bridge is
 # available, ZENTAO_OBSERVABILITY_QUERY_URL/TOKEN and ZENTAO_LOG_MODE=flush.
 [[apps]]
@@ -196,7 +196,7 @@ jsonlDeleteAfterConvert = true
 enabled = true
 # Private OLAP Bridge port. Runtime will always bind it to 127.0.0.1.
 # It must differ from web.listen, queue.bridgePort and observability.bridgePort.
-bridgePort = 8083
+bridgePort = 8049
 queryThreads = 4
 queryMemoryLimit = "1GB"
 queryTimeout = "30s"

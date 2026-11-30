@@ -47,7 +47,7 @@ Runtime 部署需要启用 OLAP：
 ```toml
 [olap]
 enabled = true
-bridgePort = 8083
+bridgePort = 8049
 queryThreads = 4
 queryMemoryLimit = "1GB"
 queryTimeout = "30s"
@@ -261,7 +261,7 @@ staging 由应用重试，Runtime 也会清理长期没有活动的 staging。
 ```json
 {
   "schemaVersion": 1,
-  "compatibilityVersion": 2,
+  "compatibilityVersion": 3,
   "columns": ["id", "title", "status"],
   "columnTypes": {
     "id": "BIGINT",
@@ -280,6 +280,8 @@ staging 由应用重试，Runtime 也会清理长期没有活动的 staging。
 `skipCount=true` 时 Runtime 不执行全量 `COUNT(*)`，适合列预览；此时
 `total = offset + 当前页返回行数`，不代表完整结果数。`maxRows` 不能超过
 Runtime 配置或 `ZENTAO_OLAP_MAX_ROWS` 的上限，`offset` 最大为 1,000,000。
+PHP 查询门面在该场景返回 `total=0`、`totalKnown=false`，不会把当前页行数
+当作完整结果数。
 
 ## 查询约束
 
@@ -323,6 +325,38 @@ generation。
 | Manifest 成功但状态保存失败 | 用相同 `syncID + expectedGeneration` 重试 |
 | 查询超时或资源不足 | 缩小查询范围或提升 Runtime 配额；回退业务库 |
 | 数据集不可用 | 返回业务库查询，不能返回空数据冒充成功 |
+
+出现 `OLAP generation conflict` 时，同步器会在该表租约内下线旧 Manifest，
+把该表 generation 和水位重置后只重建这一张表；其他表不受影响。运行记录
+超过 15 分钟没有心跳且全局同步租约已释放时，会标记为 `olap_run_stale`，
+后续 cron 可继续创建新的待同步批次。
+
+### 全量重建命令
+
+OLAP 发布启用后，可在禅道安装目录执行 CLI 全量重建。命令只在 CLI 下可用，
+且必须显式传入 `yes` 作为确认参数。
+
+单表重建：
+
+```bash
+php bin/ztcli "http://localhost/bi-rebuildData-zt_task-yes" pathinfo
+```
+
+多表重建：
+
+```bash
+php bin/ztcli "http://localhost/bi-rebuildData-zt_task,zt_bug-yes" pathinfo
+```
+
+全部表重建：
+
+```bash
+php bin/ztcli "http://localhost/bi-rebuildData-all-yes" pathinfo
+```
+
+将最后的 `yes` 改为 `no` 时只输出待重建表清单，不执行任何导出或发布。
+命令保留当前 Manifest generation 和同步水位，通过 `snapshot` 或全 bucket
+`rewrite` 生成新的全量数据；同一张表仍受 `zt_olapsync` 租约保护。
 
 ## 对接检查
 

@@ -12,8 +12,10 @@ func TestValidateOLAPQuery(t *testing.T) {
 		`SELECT "id" FROM "zt_bug"`,
 		`WITH bugs AS (SELECT * FROM "zt_bug") SELECT COUNT(*) FROM bugs`,
 		`SELECT 'read_parquet; safe' AS value`,
+		`SELECT $$DELETE FROM zt_bug$$ AS value`,
 		`SELECT * FROM "zt_bug";`,
 		`SELECT 1 AS create, truncate(1.234, 2) AS value`,
+		`SELECT DISTINCT query, load, t.load, 1 AS copy FROM "zt_bug" t GROUP BY query ORDER BY copy DESC`,
 	}
 	for _, sql := range valid {
 		if err := ValidateOLAPQuery(sql, 0); err != nil {
@@ -25,8 +27,14 @@ func TestValidateOLAPQuery(t *testing.T) {
 		`UPDATE zt_bug SET deleted = 1`,
 		`SELECT * FROM read_parquet('/tmp/data.parquet')`,
 		`SELECT * FROM read_text('/etc/passwd')`,
+		`SELECT * FROM "read_csv"('/etc/passwd')`,
 		`SELECT * FROM read_json_auto('/tmp/data.json')`,
 		`SELECT * FROM read_csv_auto('/tmp/data.csv')`,
+		`SELECT * FROM '/tmp/data.csv'`,
+		`SELECT * FROM zt_bug b JOIN '/tmp/data.parquet' p ON 1 = 1`,
+		`SELECT * FROM $$/tmp/data.csv$$`,
+		`SELECT * FROM sniff_csv('/tmp/data.csv')`,
+		`SELECT * FROM parquet_metadata('/tmp/data.parquet')`,
 		`SELECT * FROM query('SELECT 1')`,
 		`WITH changed AS (DELETE FROM zt_bug RETURNING id) SELECT * FROM changed`,
 		`SELECT 1; SELECT 2`,

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/gofrs/flock"
 )
 
 // OLAP staging is produced by the PHP exporter before the publish request. The
@@ -33,6 +35,16 @@ func (p *Publisher) Cleanup(now time.Time, grace time.Duration) (CleanupResult, 
 		return CleanupResult{}, errors.New("OLAP cleanup grace period must not be negative")
 	}
 
+	cleanupLock := flock.New(filepath.Join(p.config.DatasetRoot, ".cleanup.lock"))
+	locked, err := cleanupLock.TryLock()
+	if err != nil {
+		return CleanupResult{}, fmt.Errorf("lock OLAP cleanup: %w", err)
+	}
+	if !locked {
+		return CleanupResult{}, nil
+	}
+	defer cleanupLock.Unlock()
+
 	manifests, err := LoadManifests(p.config.DatasetRoot)
 	if err != nil {
 		return CleanupResult{}, err
@@ -42,6 +54,11 @@ func (p *Publisher) Cleanup(now time.Time, grace time.Duration) (CleanupResult, 
 		for _, part := range manifest.PartPaths() {
 			active[filepath.ToSlash(filepath.Clean(filepath.FromSlash(part)))] = struct{}{}
 		}
+	}
+
+	retiredAt, ledgerFiles, err := loadRetiredLedger(p.config.DatasetRoot)
+	if err != nil {
+		return CleanupResult{}, err
 	}
 
 	cutoff := now.Add(-grace)
@@ -67,9 +84,6 @@ func (p *Publisher) Cleanup(now time.Time, grace time.Duration) (CleanupResult, 
 		if err != nil {
 			return err
 		}
-		if !info.ModTime().Before(cutoff) {
-			return nil
-		}
 
 		relative, err := filepath.Rel(p.config.DatasetRoot, path)
 		if err != nil {
@@ -81,11 +95,24 @@ func (p *Publisher) Cleanup(now time.Time, grace time.Duration) (CleanupResult, 
 			if _, exists := active[relative]; exists {
 				return nil
 			}
+			// A retired part stays readable for the grace period after the
+			// Manifest stopped referencing it. Parts the ledger never saw were
+			// never visible to queries, so their mtime is a safe age.
+			since := info.ModTime()
+			if retired, exists := retiredAt[relative]; exists {
+				since = retired
+			}
+			if !since.Before(cutoff) {
+				return nil
+			}
 			if err := os.Remove(path); err != nil {
 				return fmt.Errorf("remove unreferenced OLAP part: %w", err)
 			}
 			result.RemovedParts++
 			result.RemovedBytes += info.Size()
+			return nil
+		}
+		if !info.ModTime().Before(cutoff) {
 			return nil
 		}
 		if strings.HasSuffix(strings.ToLower(path), ".parquet.tmp") {
@@ -99,6 +126,26 @@ func (p *Publisher) Cleanup(now time.Time, grace time.Duration) (CleanupResult, 
 	})
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return result, err
+	}
+
+	for _, ledger := range ledgerFiles {
+		if !ledger.entry.RetiredAt.Before(cutoff) {
+			continue
+		}
+		pending := false
+		for _, part := range ledger.entry.Paths {
+			key := filepath.ToSlash(filepath.Clean(filepath.FromSlash(part)))
+			if _, isActive := active[key]; isActive {
+				continue
+			}
+			if _, statErr := os.Stat(filepath.Join(p.config.DatasetRoot, filepath.FromSlash(key))); statErr == nil {
+				pending = true
+				break
+			}
+		}
+		if !pending {
+			_ = os.Remove(ledger.path)
+		}
 	}
 
 	entries, err := os.ReadDir(p.config.StagingRoot)

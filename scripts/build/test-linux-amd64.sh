@@ -81,11 +81,11 @@ docker exec "${container}" sh -c "tar -tzf $(cat /tmp/collect-path.txt) | grep -
 docker exec "${container}" zentao php-cli -- --ri 'ionCube Loader' | grep -F 'ionCube Loader'
 
 for removed in \
-    /opt/zentao/php/bin/phpdbg \
-    /opt/zentao/php/bin/phpize \
-    /opt/zentao/php/bin/php-config \
-    /opt/zentao/php/include \
-    /opt/zentao/php/lib/php/build; do
+    /opt/zentao/bin/php/bin/phpdbg \
+    /opt/zentao/bin/php/bin/phpize \
+    /opt/zentao/bin/php/bin/php-config \
+    /opt/zentao/bin/php/include \
+    /opt/zentao/bin/php/lib/php/build; do
     if docker exec "${container}" test -e "${removed}"; then
         echo "development-only file was not trimmed: ${removed}" >&2
         exit 1
@@ -100,7 +100,7 @@ if [[ -n "${ZENTAO_APP_DIR:-${ZENTAO_POC_APP_DIR:-}}" ]]; then
         echo "invalid ZENTAO_APP_DIR: encrypted IPD probe is missing" >&2
         exit 1
     fi
-    docker run --rm --entrypoint /opt/zentao/php/bin/php \
+    docker run --rm --entrypoint /opt/zentao/bin/php/bin/php \
         --volume "${runtime_app_dir}:/zentaoipd:ro" \
         "${RUNTIME_IMAGE}" \
         -l /zentaoipd/extension/ipd/budget/model.php \

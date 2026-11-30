@@ -78,7 +78,6 @@ apps/<app-id>-<version>/     # 应用代码，可整体替换
 data/apps/<app-id>/
   upload/                    # 附件
   session/                   # 文件 Session
-  apisession/                # API Session
   backup/                    # 备份
   observability/             # 应用观测数据
 tmp-local/<app-id>/          # 节点本地临时文件
@@ -99,7 +98,6 @@ Runtime 为每个应用提供公共前缀、数据目录和日志目录：
 | `ZT_DATA_ROOT` | 持久数据根 |
 | `ZT_TMP_ROOT` | 临时目录 |
 | `ZT_SESSION_PATH` | `<dataDir>/session` |
-| `ZT_APISESSION_PATH` | `<dataDir>/apisession` |
 | `ZT_BACKUP_PATH` | `<dataDir>/backup` |
 | `ZENTAO_LOG_DIR` | `<dataDir>/observability/raw-logs` |
 

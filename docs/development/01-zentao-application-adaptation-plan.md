@@ -140,7 +140,7 @@ Runtime `health --deep` 对该入口
 | ID | 优先级 | 工作项 | 主要代码范围 | 交付物 | 依赖 | 验收标准 |
 |---|---|---|---|---|---|---|
 | Z-SESSION-01 | P0 | 遵循 `php.ini` Session 配置 | framework、Session 初始化 | Handler 选择和参数读取修复 | R-CONFIG-01 | 应用不覆盖部署方配置，不静默回退本地目录 |
-| Z-SESSION-02 | P0 | 兼容现有文件 Handler/API Session | framework、`apisession` 分支 | 共享文件/Redis 模式适配 | Z-SESSION-01 | 双节点无 Sticky 时登录和 API Session 可跨节点读取 |
+| Z-SESSION-02 | P0 | API Token 数据库认证 | framework、apitoken service | `at_` Token 使用 `zt_apitoken`，不创建 PHP Session | Z-SESSION-01 | 双节点无 Sticky 时长期 API Token 可正常认证 |
 | Z-SESSION-03 | P1 | Session 诊断 | 健康/诊断模块 | 写入、读取、锁和过期测试 | Z-HEALTH-01 | 诊断使用隔离测试键并清理，不暴露真实 Session 内容 |
 | Z-FILE-01 | P0 | 附件共享路径适配 | 配置、附件模块 | 可配置共享根目录和路径校验 | R-CONFIG-01 | 节点不把附件写回本地默认目录，路径逃逸被拒绝 |
 | Z-FILE-02 | P1 | 附件故障行为 | 附件模块、健康检查 | NFS 只读/不可用时的错误和诊断 | Z-FILE-01 | 写入失败不产生数据库成功但文件缺失的静默状态 |
@@ -323,19 +323,17 @@ Runtime 是否可用，不得在无 Runtime 环境时报错。
 
 ### 18.1 Session 配置所有权（Z-SESSION-01/02）
 
-- `zentaopms/framework/base/router.class.php`
-  - `startSession()`：约 1226-1268 行。当前行为：
-    1. `session.save_handler == files` 时强制
-       `session_save_path(ZT_SESSION_PATH 或 tmp/session)` 并注册
-       `ztSessionHandler`。
-    2. API `useToken` 分支强制 `ZT_APISESSION_PATH` 或
-       `tmp/apisession`，即使 `php.ini` 已配置 Redis/NFS 也会被覆盖。
+- `zentaopms/framework/base/application.class.php`
+  - `startSession()`：长期 `at_` Token 通过 `apiTokenService` 查询业务数据库并
+    建立请求级用户上下文，不启动 PHP Session，也不使用独立 API Session 目录。
+  - `ss_` Token 和浏览器请求继续使用普通 PHP Session；不存在遗留
+    `apisession` 目录兼容分支。
   - `ztSessionHandler`：约 3841 行起。当前只对单次写使用 `LOCK_EX`，
     未覆盖完整读-改-写周期的互斥；NFS 多节点场景需要改用 PHP 原生文件
     Handler 或实现等价跨节点锁。
 - 改动点：普通会话尊重 `php.ini` 的 `session.save_handler/save_path`；
-  `ss_` Token 和需要 Session 的 API 流程使用同一共享后端（NFS 独立共享
-  子目录或 Redis 独立 key prefix）；多节点本地文件只允许显式 Sticky
+  `ss_` Token 使用同一共享后端；长期 `at_` Token 只依赖业务数据库；
+  多节点本地文件只允许显式 Sticky
   降级；安装检查按实际 Handler 验证。
 
 ### 18.2 队列现状与改造入口（Z-QUEUE-01..13）

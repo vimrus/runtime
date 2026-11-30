@@ -30,7 +30,12 @@ if (-not $Lock.apcu.windows_x64.url) {
 }
 
 $Work = Join-Path $RepoRoot ".cache\windows-build"
-New-Item -ItemType Directory -Force -Path $Work, $Staging | Out-Null
+New-Item -ItemType Directory -Force -Path $Work, $Staging, (Join-Path $Staging "bin") | Out-Null
+Remove-Item -Recurse -Force (Join-Path $Staging "bin\php") -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force -Path (Join-Path $Staging "bin\php") | Out-Null
+Remove-Item -Recurse -Force (Join-Path $Staging "runtime") -ErrorAction SilentlyContinue
+Remove-Item -Force (Join-Path $Staging "config\php.ini") -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force (Join-Path $Staging "config\conf.d") -ErrorAction SilentlyContinue
 
 function Get-VerifiedFile {
     param([string]$Url, [string]$Sha256, [string]$Destination)
@@ -104,14 +109,20 @@ $env:CGO_LDFLAGS = "-L$vcpkgLib -L$phpRoot -L$develLib -L$duckdbLibDir " +
     "-lduckdb_static -lduckdb_generated_extension_loader " +
     "-lcore_functions_extension -ljson_extension -lparquet_extension " +
     "-lws2_32 -lwsock32 -lrstrtmgr -lbcrypt"
+$daemonVersion = if ($env:ZENTAO_DAEMON_VERSION) { $env:ZENTAO_DAEMON_VERSION } else { "1.0.0" }
 
 Push-Location $RepoRoot
 try {
     go build `
         -tags "duckdb duckdb_use_static_lib nobadger nomysql nopgx nowatcher nobrotli nomercure" `
         -ldflags "-s -w -X main.runtimeVersion=dev -X main.frankenPHPVersion=$($Lock.frankenphp.version) -X main.caddyVersion=$($Lock.caddy.version) -extldflags=-fuse-ld=lld" `
-        -o (Join-Path $Staging "runtime\zentao.exe") `
+        -o (Join-Path $Staging "bin\zentao.exe") `
         .\cmd\zentao-runtime
+    go build `
+        -tags "duckdb duckdb_use_static_lib nobadger nomysql nopgx nowatcher nobrotli nomercure" `
+        -ldflags "-s -w -X main.version=$daemonVersion -extldflags=-fuse-ld=lld" `
+        -o (Join-Path $Staging "bin\zentao-daemon.exe") `
+        .\cmd\zentao-daemon
 } finally {
     Pop-Location
 }
@@ -131,28 +142,28 @@ try {
 }
 if ($LASTEXITCODE -ne 0) { throw "DuckDB Parquet smoke test failed" }
 
-Copy-Item (Join-Path $phpRoot "php.exe") (Join-Path $Staging "runtime\php.exe")
-Copy-Item (Join-Path $phpRoot "php8ts.dll") (Join-Path $Staging "runtime\php8ts.dll")
-Copy-Item $loaderPath (Join-Path $Staging "runtime\ioncube_loader_win_8.4.dll")
-New-Item -ItemType Directory -Force -Path (Join-Path $Staging "runtime\ext") | Out-Null
+Copy-Item (Join-Path $phpRoot "php.exe") (Join-Path $Staging "bin\php\php.exe")
+Copy-Item (Join-Path $phpRoot "php8ts.dll") (Join-Path $Staging "bin\php\php8ts.dll")
+Copy-Item $loaderPath (Join-Path $Staging "bin\php\ioncube_loader_win_8.4.dll")
+New-Item -ItemType Directory -Force -Path (Join-Path $Staging "bin\php\ext") | Out-Null
 foreach ($extension in @("php_opcache.dll", "php_pdo_mysql.dll", "php_mysqli.dll", "php_pdo_pgsql.dll", "php_curl.dll", "php_gd.dll", "php_mbstring.dll", "php_openssl.dll", "php_intl.dll", "php_ldap.dll", "php_bcmath.dll", "php_sockets.dll", "php_zip.dll")) {
     $source = Join-Path (Join-Path $phpRoot "ext") $extension
-    if (Test-Path $source) { Copy-Item $source (Join-Path $Staging "runtime\ext") }
+    if (Test-Path $source) { Copy-Item $source (Join-Path $Staging "bin\php\ext") }
 }
 # apcu is not part of the official PHP zip; the locked PECL TS DLL is staged
 # alongside the bundled extensions.
 $apcuDll = Get-ChildItem -Path (Join-Path $Work "apcu") -Recurse -Filter $Lock.apcu.windows_x64.extension -File | Select-Object -First 1
 if (-not $apcuDll) { throw "apcu DLL missing in $(Join-Path $Work 'apcu')" }
-Copy-Item $apcuDll.FullName (Join-Path $Staging "runtime\ext\php_apcu.dll")
-Copy-Item (Join-Path $phpRoot "*.dll") (Join-Path $Staging "runtime") -ErrorAction SilentlyContinue
-Copy-Item (Join-Path $vcpkgRoot "installed\x64-windows\bin\*.dll") (Join-Path $Staging "runtime") -ErrorAction SilentlyContinue
+Copy-Item $apcuDll.FullName (Join-Path $Staging "bin\php\ext\php_apcu.dll")
+Copy-Item (Join-Path $phpRoot "*.dll") (Join-Path $Staging "bin\php") -ErrorAction SilentlyContinue
+Copy-Item (Join-Path $vcpkgRoot "installed\x64-windows\bin\*.dll") (Join-Path $Staging "bin\php") -ErrorAction SilentlyContinue
 
-New-Item -ItemType Directory -Force -Path (Join-Path $Staging "config\conf.d"), (Join-Path $Staging "licenses"), (Join-Path $Staging "lib\php") | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $Staging "config\php\conf.d"), (Join-Path $Staging "licenses"), (Join-Path $Staging "lib\php") | Out-Null
 Copy-Item (Join-Path $RepoRoot "config\runtime.example.toml") (Join-Path $Staging "config\runtime.example.toml")
 Copy-Item (Join-Path $RepoRoot "php\runtime-process.php") (Join-Path $Staging "lib\php\runtime-process.php")
-& (Join-Path $Staging "runtime\php.exe") -n -l (Join-Path $Staging "lib\php\runtime-process.php") | Out-Null
+& (Join-Path $Staging "bin\php\php.exe") -n -l (Join-Path $Staging "lib\php\runtime-process.php") | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Process RPC SDK failed PHP syntax validation" }
-$env:ZENTAO_TEST_PHP_BINARY = (Resolve-Path (Join-Path $Staging "runtime\php.exe")).Path
+$env:ZENTAO_TEST_PHP_BINARY = (Resolve-Path (Join-Path $Staging "bin\php\php.exe")).Path
 $env:ZENTAO_TEST_PROCESS_SDK = (Resolve-Path (Join-Path $Staging "lib\php\runtime-process.php")).Path
 Push-Location $RepoRoot
 try {
@@ -164,20 +175,20 @@ if ($LASTEXITCODE -ne 0) { throw "resident process Windows integration test fail
 $iniRoot = $Staging.Replace('\', '/')
 $phpIni = Get-Content (Join-Path $RepoRoot "packaging\runtime\php.ini") -Raw
 $phpIni = $phpIni.Replace('/opt/zentao', $iniRoot)
-$phpIni = $phpIni -replace '(?m)^zend_extension=.*ioncube_loader_lin_8\.4_ts\.so$', "zend_extension=$iniRoot/runtime/ioncube_loader_win_8.4.dll"
-$phpIni = $phpIni -replace '(?m)^zend_extension=.*opcache\.so$', "zend_extension=$iniRoot/runtime/ext/php_opcache.dll"
-$phpIni = $phpIni -replace '(?m)^extension=.*apcu\.so$', "extension=$iniRoot/runtime/ext/php_apcu.dll"
+$phpIni = $phpIni -replace '(?m)^zend_extension=.*ioncube_loader_lin_8\.4_ts\.so$', "zend_extension=$iniRoot/bin/php/ioncube_loader_win_8.4.dll"
+$phpIni = $phpIni -replace '(?m)^zend_extension=.*opcache\.so$', "zend_extension=$iniRoot/bin/php/ext/php_opcache.dll"
+$phpIni = $phpIni -replace '(?m)^extension=.*apcu\.so$', "extension=$iniRoot/bin/php/ext/php_apcu.dll"
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-[System.IO.File]::WriteAllText((Join-Path $Staging "config\php.ini"), $phpIni, $utf8NoBom)
+[System.IO.File]::WriteAllText((Join-Path $Staging "config\php\php.ini"), $phpIni, $utf8NoBom)
 
-& (Join-Path $Staging "runtime\php.exe") -v | Out-Null
-& (Join-Path $Staging "runtime\php.exe") -r "exit(extension_loaded('Zend OPcache') ? 0 : 1);"
+& (Join-Path $Staging "bin\php\php.exe") -v | Out-Null
+& (Join-Path $Staging "bin\php\php.exe") -r "exit(extension_loaded('Zend OPcache') ? 0 : 1);"
 if ($LASTEXITCODE -ne 0) { throw "OPcache is not available in Windows PHP" }
-$ioncubeDll = (Resolve-Path (Join-Path $Staging "runtime\ioncube_loader_win_8.4.dll")).Path
-& (Join-Path $Staging "runtime\php.exe") -d "zend_extension=$ioncubeDll" -r "exit(extension_loaded('ionCube Loader') ? 0 : 1);"
+$ioncubeDll = (Resolve-Path (Join-Path $Staging "bin\php\ioncube_loader_win_8.4.dll")).Path
+& (Join-Path $Staging "bin\php\php.exe") -d "zend_extension=$ioncubeDll" -r "exit(extension_loaded('ionCube Loader') ? 0 : 1);"
 if ($LASTEXITCODE -ne 0) { throw "ionCube Loader did not load on Windows PHP" }
-$apcuStagedDll = (Resolve-Path (Join-Path $Staging "runtime\ext\php_apcu.dll")).Path
-& (Join-Path $Staging "runtime\php.exe") -d "extension=$apcuStagedDll" -r "exit(extension_loaded('apcu') ? 0 : 1);"
+$apcuStagedDll = (Resolve-Path (Join-Path $Staging "bin\php\ext\php_apcu.dll")).Path
+& (Join-Path $Staging "bin\php\php.exe") -d "extension=$apcuStagedDll" -r "exit(extension_loaded('apcu') ? 0 : 1);"
 if ($LASTEXITCODE -ne 0) { throw "apcu did not load on Windows PHP" }
 
 Write-Host "Windows Runtime staged: $Staging"

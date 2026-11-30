@@ -97,7 +97,7 @@ docker run --detach --name "${container}" \
     --volume "${work}/app:/shared:rw" \
     --volume "${work}/runtime.toml:/runtime-config/runtime.toml:ro" \
     "${RUNTIME_IMAGE}" \
-    -c 'mkdir -p /shared/config /shared/logs /shared/observability /shared/spool && cp /runtime-config/runtime.toml /shared/config/runtime.toml && sed "s#\${ZENTAO_RUNTIME_PHP_ROOT}#/opt/zentao#g" /opt/zentao/config/php.ini > /shared/config/php.ini && exec zentao serve --install-root /shared' >/dev/null
+    -c 'mkdir -p /shared/config/php /shared/logs /shared/observability /shared/spool && cp /runtime-config/runtime.toml /shared/config/runtime.toml && sed "s#\${ZENTAO_RUNTIME_PHP_ROOT}#/opt/zentao#g" /opt/zentao/config/php/php.ini > /shared/config/php/php.ini && exec zentao serve --install-root /shared' >/dev/null
 
 wait_ready
 
@@ -106,14 +106,14 @@ echo "${response}" | jq -e '.accepted == 2' >/dev/null \
     || { echo "event not accepted: ${response}" >&2; exit 1; }
 
 for _ in $(seq 1 10); do
-    if docker exec "${container}" sh -c "find /shared/data/apps/zentao/observability/logs/schema=v1 -type f -name '*.parquet' -path '*/node=/*' 2>/dev/null | grep -q ."; then
+    if docker exec "${container}" sh -c "find /shared/data/apps/zentao/observability/logs -type f -name '*.parquet' -path '*/node=/*' 2>/dev/null | grep -q ."; then
         break
     fi
     sleep 1
 done
-docker exec "${container}" sh -c "find /shared/data/apps/zentao/observability/logs/schema=v1 -type f -name '*.parquet' -path '*/node=/*' 2>/dev/null | grep -q ." \
+docker exec "${container}" sh -c "find /shared/data/apps/zentao/observability/logs -type f -name '*.parquet' -path '*/node=/*' 2>/dev/null | grep -q ." \
     || { echo "PHP event was not published to the single-node partition" >&2; exit 1; }
-docker exec "${container}" sh -c "find /shared/data/apps/zentao/observability/metrics/schema=v1 -type f -name '*.parquet' -path '*/node=/*' 2>/dev/null | grep -q ." \
+docker exec "${container}" sh -c "find /shared/data/apps/zentao/observability/metrics -type f -name '*.parquet' -path '*/node=/*' 2>/dev/null | grep -q ." \
     || { echo "PHP metric was not published to the single-node partition" >&2; exit 1; }
 
 env_response="$(docker exec "${container}" curl --fail --silent http://127.0.0.1:8080/obs-env.php)"

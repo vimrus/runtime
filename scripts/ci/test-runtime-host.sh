@@ -11,8 +11,8 @@ php_config="${PHP_CONFIG:-}"
 if [[ -z "${php_config}" ]]; then
     if command -v php-config >/dev/null 2>&1; then
         php_config="$(command -v php-config)"
-    elif [[ -x /opt/zentao/php/bin/php-config ]]; then
-        php_config=/opt/zentao/php/bin/php-config
+    elif [[ -x /opt/zentao/bin/php/bin/php-config ]]; then
+        php_config=/opt/zentao/bin/php/bin/php-config
     fi
 fi
 

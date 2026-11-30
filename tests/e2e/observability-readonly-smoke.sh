@@ -101,7 +101,7 @@ docker run --detach --name "${container}" \
     --volume "${work}/shared:/shared/data/apps/zentao/observability:ro" \
     --volume "${work}/runtime.toml:/runtime-config/runtime.toml:ro" \
     "${RUNTIME_IMAGE}" \
-    -c 'mkdir -p /shared/config /shared/logs /shared/spool && cp /runtime-config/runtime.toml /shared/config/runtime.toml && sed "s#\${ZENTAO_RUNTIME_PHP_ROOT}#/opt/zentao#g" /opt/zentao/config/php.ini > /shared/config/php.ini && exec zentao serve --install-root /shared' >/dev/null
+    -c 'mkdir -p /shared/config/php /shared/logs /shared/spool && cp /runtime-config/runtime.toml /shared/config/runtime.toml && sed "s#\${ZENTAO_RUNTIME_PHP_ROOT}#/opt/zentao#g" /opt/zentao/config/php/php.ini > /shared/config/php/php.ini && exec zentao serve --install-root /shared' >/dev/null
 
 wait_ready
 

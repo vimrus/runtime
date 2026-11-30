@@ -105,8 +105,8 @@ Process Bridge 使用 Runtime 启动时分配的 `127.0.0.1` 临时端口，不�
 Host 只允许使用 Runtime 制品中的 PHP CLI：
 
 ```text
-Linux:   <install-root>/php/bin/php
-Windows: <install-root>\runtime\php.exe
+Linux:   <install-root>/bin/php/bin/php
+Windows: <install-root>\bin\php\php.exe
 ```
 
 不接受配置任意解释器、Shell 字符串或 PATH 中发现的 `php`。Host 为子进程设置
@@ -248,7 +248,7 @@ ZENTAO_PROCESS_SDK=<install-root>/lib/php/runtime-process.php
 ```
 
 该文件由 Runtime 构建和打包时安装到统一的相对目录，不依赖 Linux 的
-`php/lib` 或 Windows 的 `runtime` 布局。Linux、Windows 和 Docker 都只通过
+`bin/php` 布局。Linux、Windows 和 Docker 都只通过
 Runtime 注入的绝对路径加载，不要求应用硬编码安装目录。
 
 ### 7.2 应用侧加载方式

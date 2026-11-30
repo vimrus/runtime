@@ -57,8 +57,8 @@ func TestManagerRunsPHPSDKProcess(t *testing.T) {
 		var err error
 		phpBinary, err = exec.LookPath("php")
 		if err != nil {
-			if _, statErr := os.Stat("/opt/zentao/php/bin/php"); statErr == nil {
-				phpBinary = "/opt/zentao/php/bin/php"
+			if _, statErr := os.Stat("/opt/zentao/bin/php/bin/php"); statErr == nil {
+				phpBinary = "/opt/zentao/bin/php/bin/php"
 			} else {
 				t.Skip("PHP CLI is not available")
 			}
@@ -66,8 +66,8 @@ func TestManagerRunsPHPSDKProcess(t *testing.T) {
 	}
 	t.Setenv("PHPRC", t.TempDir())
 	t.Setenv("PHP_INI_SCAN_DIR", "")
-	if strings.HasPrefix(filepath.ToSlash(phpBinary), "/opt/zentao/php/") {
-		libraryPath := "/opt/zentao/php/lib"
+	if strings.HasPrefix(filepath.ToSlash(phpBinary), "/opt/zentao/bin/php/") {
+		libraryPath := "/opt/zentao/bin/php/lib"
 		if current := os.Getenv("LD_LIBRARY_PATH"); current != "" {
 			libraryPath += ":" + current
 		}

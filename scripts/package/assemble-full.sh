@@ -75,9 +75,16 @@ cp -a "${mysql_root}/." "${mysql_stage}/"
 full="${tmpdir}/full"
 mkdir -p "${full}"
 cp -a "${runtime_staging}/." "${full}/"
-cp -a "${mysql_stage}" "${full}/mysql"
-if [[ ! -x "${full}/mysql/bin/mysqld" && ! -x "${full}/mysql/bin/mysqld.exe" ]]; then
+mkdir -p "${full}/bin" "${full}/config/mysql"
+rm -rf "${full:?}/mysql"
+cp -a "${mysql_stage}" "${full}/bin/mysql"
+cp -a "${repo_root}/packaging/mysql/my.cnf" "${full}/config/mysql/my.cnf"
+if [[ ! -x "${full}/bin/mysql/bin/mysqld" && ! -x "${full}/bin/mysql/bin/mysqld.exe" ]]; then
     echo "MySQL binary is missing from the Full package" >&2
+    exit 1
+fi
+if [[ ! -f "${full}/config/mysql/my.cnf" ]]; then
+    echo "MySQL configuration is missing from the Full package" >&2
     exit 1
 fi
 

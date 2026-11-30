@@ -288,8 +288,8 @@ X-Zentao-Observability-Schema: 1
 数据集按日期、小时和节点分区：
 
 ```text
-<dataset>/logs/schema=v1/date=YYYY-MM-DD/hour=HH/node=<node-id>/part-*.parquet
-<dataset>/metrics/schema=v1/date=YYYY-MM-DD/hour=HH/node=<node-id>/part-*.parquet
+<dataset>/logs/date=YYYY-MM-DD/hour=HH/node=<node-id>/part-*.parquet
+<dataset>/metrics/date=YYYY-MM-DD/hour=HH/node=<node-id>/part-*.parquet
 ```
 
 单节点未配置 `nodeID` 时，节点目录名为 `node=`，事件中的 `nodeID` 保持空字符串。

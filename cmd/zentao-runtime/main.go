@@ -259,7 +259,13 @@ func bundledPHPBinary(installRoot string) (string, error) {
 	candidates := []string{
 		filepath.Join(dir, "php"),
 		filepath.Join(dir, "php.exe"),
+		filepath.Join(dir, "php", "bin", "php"),
+		filepath.Join(dir, "php", "php.exe"),
 		filepath.Join(dir, "..", "php", "bin", "php"),
+		filepath.Join(installRoot, "bin", "php", "bin", "php"),
+		filepath.Join(installRoot, "bin", "php", "php.exe"),
+		// Legacy layouts remain discoverable until existing installations are
+		// migrated to the component layout under bin/.
 		filepath.Join(installRoot, "php", "bin", "php"),
 		filepath.Join(installRoot, "runtime", "php.exe"),
 	}
@@ -737,13 +743,13 @@ func parseLogLevel(value string) slog.Level {
 }
 
 func phpConfigurationEnvironment(installRoot string) []string {
-	configDir := filepath.Join(installRoot, "config")
+	configDir := filepath.Join(installRoot, "config", "php")
 	return []string{
 		"ZENTAO_RUNTIME_PHP_ROOT=" + installRoot,
 		"PHPRC=" + configDir,
 		"PHP_INI_SCAN_DIR=" + filepath.Join(configDir, "conf.d"),
 		// DM8 客户端从 DM_SVC_PATH 指向的目录读取 dm_svc.conf（默认 /etc，
-		// 原生/信创部署没有 root 写 /etc 的权限，故指向安装根下的 config；
+		// 原生/信创部署没有 root 写 /etc 的权限，故指向安装根下的 PHP 配置；
 		// 文件缺失时由 ensureDMSvcConf 自动写入默认内容）。
 		"DM_SVC_PATH=" + configDir,
 	}
@@ -768,10 +774,10 @@ func configurePHPEnvironment(installRoot string) error {
 // UTF-8（缺 CHAR_CODE 会导致中文乱码，缺 TIME_ZONE 会导致时间偏移）。
 const defaultDMSvcConf = "TIME_ZONE=(480)\nLANGUAGE=(cn)\nCHAR_CODE=(PG_UTF8)\n"
 
-// ensureDMSvcConf 保证 <installRoot>/config/dm_svc.conf 存在：随包已有或用户
+// ensureDMSvcConf 保证 <installRoot>/config/php/dm_svc.conf 存在：随包已有或用户
 // 自定义的配置保留原样，只有缺失时才写入默认内容，做到物理机部署开箱即用。
 func ensureDMSvcConf(installRoot string) error {
-	configDir := filepath.Join(installRoot, "config")
+	configDir := filepath.Join(installRoot, "config", "php")
 	if err := os.MkdirAll(configDir, 0o755); err != nil {
 		return fmt.Errorf("create config directory %s: %w", configDir, err)
 	}
@@ -2093,7 +2099,7 @@ func appRoutes(cfg config.Config) []web.App {
 		if !app.Enabled {
 			continue
 		}
-		env := make(map[string]string, len(app.Env)+7)
+		env := make(map[string]string, len(app.Env)+8)
 		for name, value := range app.Env {
 			env[name] = value
 		}
@@ -2106,7 +2112,6 @@ func appRoutes(cfg config.Config) []web.App {
 		setEnvDefault(env, "ZT_DATA_ROOT", app.DataDir)
 		setEnvDefault(env, "ZT_TMP_ROOT", app.TmpDir)
 		setEnvDefault(env, "ZT_SESSION_PATH", filepath.Join(app.DataDir, "session"))
-		setEnvDefault(env, "ZT_APISESSION_PATH", filepath.Join(app.DataDir, "apisession"))
 		setEnvDefault(env, "ZT_BACKUP_PATH", filepath.Join(app.DataDir, "backup"))
 		setEnvDefault(env, "ZENTAO_LOG_DIR", filepath.Join(app.ObservabilityDir(), "raw-logs"))
 		setEnvDefault(env, "ZT_RUNTIME_FILE_INTERCEPT", "1")
@@ -2149,7 +2154,6 @@ func prepareApps(cfg config.Config) error {
 		for _, dir := range []string{
 			filepath.Join(app.DataDir, "upload"),
 			filepath.Join(app.DataDir, "session"),
-			filepath.Join(app.DataDir, "apisession"),
 			filepath.Join(app.DataDir, "backup"),
 			app.ObservabilityDir(),
 			app.TmpDir,

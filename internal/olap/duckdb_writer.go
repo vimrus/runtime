@@ -14,7 +14,7 @@ import (
 	_ "github.com/duckdb/duckdb-go/v2"
 )
 
-// DuckDBWriter writes staged JSONL rows into one immutable Parquet part.
+// DuckDBWriter writes staged JSON array or NDJSON rows into one immutable Parquet part.
 type DuckDBWriter struct {
 	threads     int
 	memoryLimit string
@@ -63,6 +63,11 @@ func (w *DuckDBWriter) WriteParquet(ctx context.Context, schema Schema, stagingF
 		columnMap = append(columnMap, quoteSQLLiteral(column.Name)+":"+quoteSQLLiteral(columnType))
 	}
 
+	format, err := stagingJSONFormat(stagingFiles)
+	if err != nil {
+		return 0, err
+	}
+
 	paths := make([]string, 0, len(stagingFiles))
 	allowedDirs := make([]string, 0, len(stagingFiles)+1)
 	var stagedBytes int64
@@ -86,8 +91,9 @@ func (w *DuckDBWriter) WriteParquet(ctx context.Context, schema Schema, stagingF
 	}
 
 	source := fmt.Sprintf(
-		"SELECT * FROM read_json([%s], format='newline_delimited', columns={%s}, ignore_errors=false, maximum_object_size=16777216)",
+		"SELECT * FROM read_json([%s], format='%s', columns={%s}, ignore_errors=false, maximum_object_size=16777216)",
 		strings.Join(paths, ","),
+		format,
 		strings.Join(columnMap, ","),
 	)
 	if _, err := db.ExecContext(ctx, "CREATE TABLE olap_rows ("+strings.Join(columnDefs, ",")+")"); err != nil {
@@ -95,7 +101,7 @@ func (w *DuckDBWriter) WriteParquet(ctx context.Context, schema Schema, stagingF
 	}
 	if stagedBytes > 0 {
 		if _, err := db.ExecContext(ctx, "INSERT INTO olap_rows "+source); err != nil {
-			return 0, fmt.Errorf("load OLAP staging JSONL: %w", err)
+			return 0, fmt.Errorf("load OLAP staging JSON: %w", err)
 		}
 	}
 
@@ -130,6 +136,31 @@ func (w *DuckDBWriter) WriteParquet(ctx context.Context, schema Schema, stagingF
 		return 0, fmt.Errorf("OLAP Parquet output is empty")
 	}
 	return rows, nil
+}
+
+func stagingJSONFormat(paths []string) (string, error) {
+	if len(paths) == 0 {
+		return "", fmt.Errorf("OLAP staging files are required")
+	}
+	arrayFormat := false
+	for index, path := range paths {
+		ext := strings.ToLower(filepath.Ext(path))
+		isArray := ext == ".json"
+		if ext != ".json" && ext != ".jsonl" && ext != ".ndjson" {
+			return "", fmt.Errorf("unsupported OLAP staging extension %q", ext)
+		}
+		if index == 0 {
+			arrayFormat = isArray
+			continue
+		}
+		if arrayFormat != isArray {
+			return "", fmt.Errorf("OLAP staging must not mix JSON array and NDJSON files")
+		}
+	}
+	if arrayFormat {
+		return "array", nil
+	}
+	return "newline_delimited", nil
 }
 
 func configureDuckDB(ctx context.Context, db *sql.DB, memoryLimit string, threads int) error {

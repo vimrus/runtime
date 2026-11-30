@@ -9,7 +9,7 @@ if [[ $# -ne 1 ]]; then
 fi
 
 readonly root="$1"
-readonly libdir="${root}/php/lib"
+readonly libdir="${root}/bin/php/lib"
 mkdir -p "${libdir}"
 
 declare -A queued=()
@@ -35,9 +35,10 @@ is_system_core() {
 }
 
 queue_file "${root}/bin/zentao"
-queue_file "${root}/php/bin/php"
-queue_file "${root}/php/lib/libphp.so"
-for loader in "${root}/php/lib/ioncube"/*.so; do
+queue_file "${root}/bin/zentao-daemon"
+queue_file "${root}/bin/php/bin/php"
+queue_file "${root}/bin/php/lib/libphp.so"
+for loader in "${root}/bin/php/lib/ioncube"/*.so; do
     queue_file "${loader}"
 done
 

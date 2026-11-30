@@ -13,9 +13,9 @@ func TestCleanOwnOnlyRemovesExpiredOwnNodePartitions(t *testing.T) {
 	oldDate := time.Now().UTC().Add(-30 * 24 * time.Hour).Format("2006-01-02")
 	recentDate := time.Now().UTC().Format("2006-01-02")
 	hour := time.Now().UTC().Format("15")
-	ownOld := filepath.Join(root, "logs", "schema=v1", "date="+oldDate, "hour="+hour, "node=node-a")
-	ownRecent := filepath.Join(root, "logs", "schema=v1", "date="+recentDate, "hour="+hour, "node=node-a")
-	other := filepath.Join(root, "logs", "schema=v1", "date="+oldDate, "hour="+hour, "node=node-b")
+	ownOld := filepath.Join(root, "logs", "date="+oldDate, "hour="+hour, "node=node-a")
+	ownRecent := filepath.Join(root, "logs", "date="+recentDate, "hour="+hour, "node=node-a")
+	other := filepath.Join(root, "logs", "date="+oldDate, "hour="+hour, "node=node-b")
 	for _, dir := range []string{ownOld, ownRecent, other} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)

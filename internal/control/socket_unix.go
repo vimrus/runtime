@@ -24,6 +24,7 @@ type Server struct {
 	handler    Handler
 	authorizer Authorizer
 	auditor    Auditor
+	timeout    time.Duration
 	listener   *net.UnixListener
 	done       chan struct{}
 	once       sync.Once
@@ -56,7 +57,11 @@ func ListenWithOptions(path string, handler Handler, options Options) (*Server, 
 	if auditor == nil {
 		auditor = DiscardAuditor{}
 	}
-	server := &Server{path: path, handler: handler, authorizer: authorizer, auditor: auditor, listener: listener, done: make(chan struct{})}
+	timeout := options.RequestTimeout
+	if timeout <= 0 {
+		timeout = 5 * time.Second
+	}
+	server := &Server{path: path, handler: handler, authorizer: authorizer, auditor: auditor, timeout: timeout, listener: listener, done: make(chan struct{})}
 	go server.accept()
 	return server, nil
 }
@@ -99,7 +104,7 @@ func (s *Server) accept() {
 
 func (s *Server) handle(connection *net.UnixConn) {
 	defer connection.Close()
-	_ = connection.SetDeadline(time.Now().Add(5 * time.Second))
+	_ = connection.SetDeadline(time.Now().Add(s.timeout + time.Second))
 	started := time.Now()
 	peer, err := peerCredentials(connection)
 	if err != nil {
@@ -137,7 +142,7 @@ func (s *Server) handle(connection *net.UnixConn) {
 		s.respond(connection, peer, request.Operation, started, Failure("forbidden", "control plane caller is not authorized"))
 		return
 	}
-	ctx, cancel := context.WithTimeout(withPeer(context.Background(), peer), 5*time.Second)
+	ctx, cancel := context.WithTimeout(withPeer(context.Background(), peer), s.timeout)
 	defer cancel()
 	response := s.handler.HandleControl(ctx, request)
 	s.respond(connection, peer, request.Operation, started, response)

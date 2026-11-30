@@ -39,7 +39,7 @@ enabled = true
 
 [olap]
 enabled = true
-bridgePort = 8083
+bridgePort = 8049
 
 [observability]
 enabled = true

@@ -29,9 +29,9 @@
       }
     },
     "configure": [
-      "--prefix=/opt/zentao/php",
-      "--with-config-file-path=/opt/zentao/config",
-      "--with-config-file-scan-dir=/opt/zentao/config/conf.d",
+      "--prefix=/opt/zentao/bin/php",
+      "--with-config-file-path=/opt/zentao/config/php",
+      "--with-config-file-scan-dir=/opt/zentao/config/php/conf.d",
       "--enable-embed=shared",
       "--enable-zts",
       "--disable-zend-signals",

@@ -14,7 +14,7 @@
 #
 # Environment:
 #   ZENTAO_RUNTIME_BIN  Runtime binary (default: dist/runtime-linux-amd64/bin/zentao)
-#   ZENTAO_RUNTIME_STAGE  Runtime stage containing config/php.ini (default: binary parent)
+#   ZENTAO_RUNTIME_STAGE  Runtime stage containing config/php/php.ini (default: binary parent)
 #   ZENTAO_SMOKE_PORT   listen port (default: 18080)
 #   ZENTAO_MULTI_APP_WORKER  set to 1 to run both applications in worker mode
 
@@ -44,8 +44,8 @@ if [[ ! -x "${runtime_bin}" ]]; then
 fi
 
 readonly stage="${ZENTAO_RUNTIME_STAGE:-$(cd "$(dirname "${runtime_bin}")/.." && pwd)}"
-if [[ ! -f "${stage}/config/php.ini" ]]; then
-    echo "runtime stage is missing config/php.ini: ${stage}" >&2
+if [[ ! -f "${stage}/config/php/php.ini" ]]; then
+    echo "runtime stage is missing config/php/php.ini: ${stage}" >&2
     exit 1
 fi
 work="$(mktemp -d)"
@@ -73,9 +73,10 @@ dump_logs() {
 }
 
 mkdir -p "${work}/config" "${work}/apps"
-cp -a "${stage}/config/php.ini" "${work}/config/php.ini"
-if [[ -d "${stage}/config/conf.d" ]]; then
-    cp -a "${stage}/config/conf.d" "${work}/config/conf.d"
+mkdir -p "${work}/config/php"
+cp -a "${stage}/config/php/php.ini" "${work}/config/php/php.ini"
+if [[ -d "${stage}/config/php/conf.d" ]]; then
+    cp -a "${stage}/config/php/conf.d" "${work}/config/php/conf.d"
 fi
 for asset in php lib runtime; do
     if [[ -e "${stage}/${asset}" ]]; then
@@ -285,7 +286,8 @@ check "sub-path web root injection" "${base}/ipd/" '"webRoot":"ipd"'
 check "sub-path PATH_INFO routing" "${base}/ipd/index.php/foo/bar" '"pathInfo":"\/foo\/bar"'
 check "sub-path request uri keeps prefix" "${base}/ipd/index.php/foo/bar" '"requestUri":"\/ipd\/index.php\/foo\/bar"'
 check "sub-path data root injection" "${base}/ipd/" '"dataRoot"'
-check "sub-path session root injection" "${base}/ipd/" 'apisession'
+check "sub-path session root injection" "${base}/ipd/" '"sessionPath"'
+check "legacy API session root is not injected" "${base}/ipd/" '"apiSessionPath":false'
 
 check "sub-path request uri keeps prefix" "${base}/ipd/" '"requestUri":"\/ipd\/"'
 

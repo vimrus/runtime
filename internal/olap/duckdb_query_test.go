@@ -161,6 +161,34 @@ func TestDuckDBWriterSupportsEmptyBucket(t *testing.T) {
 	}
 }
 
+func TestDuckDBWriterSupportsEmptyJSONArray(t *testing.T) {
+	root := t.TempDir()
+	staging := filepath.Join(root, "empty.json")
+	if err := os.WriteFile(staging, []byte("[]"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	writer, err := NewDuckDBWriter(2, "256MB")
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(root, "empty-array.parquet.tmp")
+	rows, err := writer.WriteParquet(context.Background(), Schema{
+		Version:    DatasetSchemaVersion,
+		Table:      "zt_bug",
+		PrimaryKey: "id",
+		Columns: []Column{
+			{Name: "id", Type: "BIGINT"},
+			{Name: "title", Type: "VARCHAR"},
+		},
+	}, []string{staging}, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows != 0 {
+		t.Fatalf("empty JSON array wrote %d rows", rows)
+	}
+}
+
 func TestRestrictDuckDBFilesystem(t *testing.T) {
 	root := t.TempDir()
 	allowed := filepath.Join(root, "dataset")

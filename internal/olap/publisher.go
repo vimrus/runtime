@@ -114,6 +114,8 @@ type PublishRequest struct {
 	WatermarkID        int64      `json:"watermarkID,omitempty"`
 	WatermarkTime      *time.Time `json:"watermarkTime,omitempty"`
 	Schema             Schema     `json:"schema"`
+	// DatasetID is the identity the application expects at the dataset root.
+	DatasetID string `json:"datasetID,omitempty"`
 }
 
 // PublishResult returns the newly visible Manifest.
@@ -122,7 +124,21 @@ type PublishResult struct {
 	Rows     uint64   `json:"rows"`
 }
 
-// ParquetWriter converts staged newline-delimited JSON files into one part.
+// UnpublishRequest removes one logical table from query visibility.
+type UnpublishRequest struct {
+	SchemaVersion int    `json:"schemaVersion"`
+	Table         string `json:"table"`
+	DatasetID     string `json:"datasetID,omitempty"`
+}
+
+// UnpublishResult reports whether an existing Manifest was removed.
+type UnpublishResult struct {
+	Table      string `json:"table"`
+	Removed    bool   `json:"removed"`
+	Generation uint64 `json:"generation,omitempty"`
+}
+
+// ParquetWriter converts staged JSON array or NDJSON files into one part.
 type ParquetWriter interface {
 	WriteParquet(ctx context.Context, schema Schema, stagingFiles []string, targetPath string) (uint64, error)
 }
@@ -131,6 +147,11 @@ type PublisherConfig struct {
 	DatasetRoot     string
 	StagingRoot     string
 	MaxStagingBytes int64
+}
+
+// DatasetRoot returns the dataset directory this publisher writes.
+func (p *Publisher) DatasetRoot() string {
+	return p.config.DatasetRoot
 }
 
 // Publisher owns Manifest replacement for one application dataset.
@@ -182,6 +203,10 @@ func (p *Publisher) Publish(ctx context.Context, request PublishRequest) (Publis
 	}
 	if request.Mode == ModeRewrite && request.Bucket < 0 {
 		return PublishResult{}, errors.New("OLAP rewrite bucket must not be negative")
+	}
+
+	if err := VerifyDataset(p.config.DatasetRoot, request.DatasetID); err != nil {
+		return PublishResult{}, err
 	}
 
 	lockValue, _ := p.locks.LoadOrStore(request.Table, &sync.Mutex{})
@@ -286,10 +311,66 @@ func (p *Publisher) Publish(ctx context.Context, request PublishRequest) (Publis
 			next.RowCount += item.Rows
 		}
 	}
+	if exists {
+		ledger := RetiredParts{Table: request.Table, Generation: nextGeneration, RetiredAt: p.now().UTC(), Paths: retiredPaths(current, &next)}
+		if err := writeRetiredLedger(p.config.DatasetRoot, fmt.Sprintf("%s-g%d-%s", request.Table, nextGeneration, request.SyncID), ledger); err != nil {
+			return PublishResult{}, err
+		}
+	}
 	if err := WriteManifestAtomic(manifestPath, next); err != nil {
 		return PublishResult{}, err
 	}
 	return PublishResult{Manifest: next, Rows: rows}, nil
+}
+
+// Unpublish atomically removes a table Manifest. Referenced Parquet parts
+// become unreferenced and are removed by the normal cleanup grace period.
+func (p *Publisher) Unpublish(ctx context.Context, request UnpublishRequest) (UnpublishResult, error) {
+	if request.SchemaVersion != DatasetSchemaVersion {
+		return UnpublishResult{}, fmt.Errorf("unsupported OLAP publish schema version %d", request.SchemaVersion)
+	}
+	if !tableNamePattern.MatchString(request.Table) {
+		return UnpublishResult{}, fmt.Errorf("invalid OLAP table %q", request.Table)
+	}
+
+	if err := VerifyDataset(p.config.DatasetRoot, request.DatasetID); err != nil {
+		return UnpublishResult{}, err
+	}
+
+	lockValue, _ := p.locks.LoadOrStore(request.Table, &sync.Mutex{})
+	lock := lockValue.(*sync.Mutex)
+	lock.Lock()
+	defer lock.Unlock()
+
+	manifestPath := filepath.Join(p.config.DatasetRoot, "manifests", request.Table+".json")
+	fileLock := flock.New(manifestPath + ".lock")
+	lockContext, cancelLock := context.WithTimeout(ctx, 30*time.Second)
+	defer cancelLock()
+	locked, err := fileLock.TryLockContext(lockContext, 50*time.Millisecond)
+	if err != nil {
+		return UnpublishResult{}, fmt.Errorf("lock OLAP table: %w", err)
+	}
+	if !locked {
+		return UnpublishResult{}, errors.New("OLAP table publish lock is busy")
+	}
+	defer fileLock.Unlock()
+
+	current, exists, err := readOptionalManifest(manifestPath)
+	if err != nil {
+		return UnpublishResult{}, err
+	}
+	if !exists {
+		return UnpublishResult{Table: request.Table}, nil
+	}
+	retiredAt := p.now().UTC()
+	ledger := RetiredParts{Table: request.Table, Generation: current.Generation, RetiredAt: retiredAt, Paths: retiredPaths(current, nil)}
+	if err := writeRetiredLedger(p.config.DatasetRoot, fmt.Sprintf("%s-unpublish-g%d-%d", request.Table, current.Generation, retiredAt.UnixNano()), ledger); err != nil {
+		return UnpublishResult{}, err
+	}
+	if err := os.Remove(manifestPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return UnpublishResult{}, fmt.Errorf("remove OLAP manifest: %w", err)
+	}
+	return UnpublishResult{Table: request.Table, Removed: true, Generation: current.Generation}, nil
 }
 
 func readOptionalManifest(path string) (Manifest, bool, error) {
@@ -326,7 +407,7 @@ func stagingFiles(root, directory string, maxBytes int64) ([]string, error) {
 			continue
 		}
 		ext := strings.ToLower(filepath.Ext(entry.Name()))
-		if ext != ".jsonl" && ext != ".ndjson" {
+		if ext != ".json" && ext != ".jsonl" && ext != ".ndjson" {
 			continue
 		}
 		info, err := entry.Info()
@@ -340,7 +421,7 @@ func stagingFiles(root, directory string, maxBytes int64) ([]string, error) {
 		files = append(files, filepath.Join(dirAbs, entry.Name()))
 	}
 	if len(files) == 0 {
-		return nil, errors.New("OLAP staging contains no JSONL files")
+		return nil, errors.New("OLAP staging contains no JSON files")
 	}
 	sort.Strings(files)
 	return files, nil

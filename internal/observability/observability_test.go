@@ -210,7 +210,7 @@ func TestPublisherWritesImmutablePartFilesAndRecovers(t *testing.T) {
 	// Simulate a crash between spool and rename: create a spool record whose
 	// final file does not exist.
 	spoolData, _ := json.Marshal(spoolFile{
-		Record: BatchRecord{BatchID: "node-a-boot-a-00000000000000000042", Kind: KindLogs, Partition: PartitionFor(now, "node-a"), Rows: 1, FinalPath: filepath.Join(root, "dataset", "logs", "schema=v1", "date="+now.Format("2006-01-02"), "hour="+now.Format("15"), "node=node-a", "part-node-a-boot-a-00000000000000000042.parquet"), SpoolPath: filepath.Join(root, "spool", "logs-node-a-boot-a-00000000000000000042.json")},
+		Record: BatchRecord{BatchID: "node-a-boot-a-00000000000000000042", Kind: KindLogs, Partition: PartitionFor(now, "node-a"), Rows: 1, FinalPath: filepath.Join(root, "dataset", "logs", "date="+now.Format("2006-01-02"), "hour="+now.Format("15"), "node=node-a", "part-node-a-boot-a-00000000000000000042.parquet"), SpoolPath: filepath.Join(root, "spool", "logs-node-a-boot-a-00000000000000000042.json")},
 		Events: []Event{{NodeID: "node-a", BootID: "boot-a", Source: "runtime", Kind: KindLogs, EventTime: now, Message: "recovered"}},
 	})
 	spoolPath := filepath.Join(root, "spool", "logs-node-a-boot-a-00000000000000000042.json")
@@ -234,7 +234,7 @@ func TestPublisherWritesImmutablePartFilesAndRecovers(t *testing.T) {
 	if _, err := os.Stat(spoolPath); !os.IsNotExist(err) {
 		t.Fatal("spool entry must be removed after recovery")
 	}
-	if _, err := os.Stat(filepath.Join(root, "dataset", "logs", "schema=v1", "date="+now.Format("2006-01-02"), "hour="+now.Format("15"), "node=node-a", "part-node-a-boot-a-00000000000000000042.parquet")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, "dataset", "logs", "date="+now.Format("2006-01-02"), "hour="+now.Format("15"), "node=node-a", "part-node-a-boot-a-00000000000000000042.parquet")); err != nil {
 		t.Fatalf("recovered final file missing: %v", err)
 	}
 }

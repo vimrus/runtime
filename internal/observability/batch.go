@@ -24,7 +24,7 @@ func PartitionFor(eventTime time.Time, nodeID string) Partition {
 }
 
 func (p Partition) Directory(datasetRoot string, kind Kind) string {
-	return filepath.Join(datasetRoot, string(kind), "schema=v1", "date="+p.Date, "hour="+p.Hour, "node="+p.NodeID)
+	return filepath.Join(datasetRoot, string(kind), "date="+p.Date, "hour="+p.Hour, "node="+p.NodeID)
 }
 
 func (p Partition) FinalPath(datasetRoot string, kind Kind, batchID string) string {

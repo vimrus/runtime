@@ -52,7 +52,7 @@ if [[ -z "${package}" ]]; then
 fi
 
 if [[ "${platform}" == "windows" ]]; then
-    runtime_binary="${runtime_stage}/runtime/zentao.exe"
+    runtime_binary="${runtime_stage}/bin/zentao.exe"
 else
     runtime_binary="${runtime_stage}/bin/zentao"
 fi
@@ -75,6 +75,8 @@ fi
 mkdir -p "${output_dir}"
 
 cp -a "${runtime_stage}/." "${output_dir}/"
+rm -rf "${output_dir}/runtime" "${output_dir}/php" "${output_dir}/config/conf.d"
+rm -f "${output_dir}/config/php.ini"
 rm -f "${output_dir}/manifest.json" "${output_dir}/sbom.json"
 
 staged_web_root="$("${repo_root}/scripts/ci/stage-app-package.sh" "${package}" "${output_dir}" apps/zentao)"
@@ -86,10 +88,10 @@ fi
 
 mkdir -p "${output_dir}/run" "${output_dir}/logs" "${output_dir}/data" \
     "${output_dir}/data/observability" "${output_dir}/spool/observability" \
-    "${output_dir}/backups" "${output_dir}/config/conf.d"
+    "${output_dir}/backups" "${output_dir}/config/php/conf.d"
 
 if [[ "${platform}" == "windows" ]]; then
-    mkdir -p "${output_dir}/runtime/ext" "${output_dir}/bin"
+    mkdir -p "${output_dir}/bin/php/ext"
     release_name="$(basename "${staged_release}")"
 cat > "${output_dir}/config/runtime.toml.tpl" <<'EOF'
 schemaVersion = 1
@@ -133,9 +135,9 @@ jsonlConvertSources = ["access", "runtime"]
 jsonlKeepDays = 7
 EOF
     sed -i "s|@RELEASE@|${release_name}|" "${output_dir}/config/runtime.toml.tpl"
-    cat > "${output_dir}/config/php.ini.tpl" <<'EOF'
-zend_extension=@ABS_ROOT@\runtime\ioncube_loader_win_8.4.dll
-extension_dir=@ABS_ROOT@\runtime\ext
+    cat > "${output_dir}/config/php/php.ini.tpl" <<'EOF'
+zend_extension=@ABS_ROOT@\bin\php\ioncube_loader_win_8.4.dll
+extension_dir=@ABS_ROOT@\bin\php\ext
 extension=php_opcache.dll
 extension=php_pdo_mysql.dll
 extension=php_mysqli.dll
@@ -166,15 +168,14 @@ EOF
 param([string]$Root = "")
 if (-not $Root) { $Root = Split-Path -Parent $PSScriptRoot }
 $Root = (Resolve-Path $Root).Path.TrimEnd('\')
-New-Item -ItemType Directory -Force -Path "$Root\run", "$Root\logs", "$Root\config\conf.d" | Out-Null
+New-Item -ItemType Directory -Force -Path "$Root\run", "$Root\logs", "$Root\config\php\conf.d" | Out-Null
 $runtime = Get-Content "$Root\config\runtime.toml.tpl" -Raw
 $runtime = $runtime.Replace('@ABS_ROOT@', $Root.Replace('\', '\\'))
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText("$Root\config\runtime.toml", $runtime, $utf8NoBom)
-$php = Get-Content "$Root\config\php.ini.tpl" -Raw
+$php = Get-Content "$Root\config\php\php.ini.tpl" -Raw
 $php = $php.Replace('@ABS_ROOT@', $Root)
-[System.IO.File]::WriteAllText("$Root\config\php.ini", $php, $utf8NoBom)
-[System.IO.File]::WriteAllText("$Root\runtime\php.ini", $php, $utf8NoBom)
+[System.IO.File]::WriteAllText("$Root\config\php\php.ini", $php, $utf8NoBom)
 EOF
     cat > "${output_dir}/run.cmd" <<EOF
 @echo off
@@ -183,7 +184,7 @@ set "ROOT=%~dp0"
 set "ROOT=%ROOT:~0,-1%"
 set IN_CONTAINER=true
 set ZT_INSTALLED=true
-set PHPRC=%ROOT%\config
+set PHPRC=%ROOT%\config\php
 if not defined ZT_DB_DRIVER set ZT_DB_DRIVER=mysql
 if not defined ZT_DB_HOST set ZT_DB_HOST=127.0.0.1
 if not defined ZT_DB_PORT set ZT_DB_PORT=3306
@@ -192,7 +193,7 @@ if not defined ZT_DB_USER set ZT_DB_USER=zentao
 if not defined ZT_DB_PASSWORD set ZT_DB_PASSWORD=zentao
 if not defined ZT_DB_PREFIX set ZT_DB_PREFIX=zt_
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\bin\render-config.ps1" -Root "%ROOT%"
-"%ROOT%\runtime\zentao.exe" serve --install-root "%ROOT%"
+"%ROOT%\bin\zentao.exe" serve --install-root "%ROOT%"
 EOF
     echo "integrated Windows environment generated: ${output_dir}"
     echo "edition: ${edition} (platform: windows)"
@@ -242,8 +243,8 @@ jsonlConvertSources = ["access", "runtime"]
 jsonlKeepDays = 7
 EOF
 
-cat > "${output_dir}/config/php.ini.tpl" <<'EOF'
-zend_extension=@ABS_ROOT@/php/lib/ioncube/ioncube_loader_lin_8.4_ts.so
+cat > "${output_dir}/config/php/php.ini.tpl" <<'EOF'
+zend_extension=@ABS_ROOT@/bin/php/lib/ioncube/ioncube_loader_lin_8.4_ts.so
 
 expose_php=Off
 display_errors=Off
@@ -267,10 +268,10 @@ cat > "${output_dir}/bin/render-config.sh" <<'EOF'
 set -Eeuo pipefail
 root="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 root="$(cd "${root}" && pwd)"
-mkdir -p "${root}/run" "${root}/logs" "${root}/config/conf.d"
+mkdir -p "${root}/run" "${root}/logs" "${root}/config/php/conf.d"
 sed "s|@ABS_ROOT@|${root}|g" "${root}/config/runtime.toml.tpl" > "${root}/config/runtime.toml"
-sed "s|@ABS_ROOT@|${root}|g" "${root}/config/php.ini.tpl" > "${root}/config/php.ini"
-chmod 600 "${root}/config/runtime.toml" "${root}/config/php.ini"
+sed "s|@ABS_ROOT@|${root}|g" "${root}/config/php/php.ini.tpl" > "${root}/config/php/php.ini"
+chmod 600 "${root}/config/runtime.toml" "${root}/config/php/php.ini"
 EOF
 chmod +x "${output_dir}/bin/render-config.sh"
 

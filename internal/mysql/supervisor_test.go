@@ -59,6 +59,30 @@ func writeExitingMysqld(t *testing.T, path string) {
 	}
 }
 
+func writeConfigAwareMysqld(t *testing.T, path, configFile string) {
+	t.Helper()
+	script := `#!/bin/sh
+has_defaults=0
+for arg in "$@"; do
+  case "$arg" in
+    --defaults-file=CONFIG_FILE) has_defaults=1 ;;
+    --initialize-insecure) [ "$has_defaults" = "1" ] || exit 9; exit 0 ;;
+    --socket=*) socket="${arg#--socket=}" ;;
+  esac
+done
+[ "$has_defaults" = "1" ] || exit 9
+sleep 0.2
+touch "$socket"
+cleanup() { rm -f "$socket"; exit 0; }
+trap cleanup TERM INT
+while true; do sleep 1; done
+`
+	script = strings.ReplaceAll(script, "CONFIG_FILE", configFile)
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestInitializeCreatesSecretsAndRefusesReinit(t *testing.T) {
 	root := t.TempDir()
 	binary := filepath.Join(root, "mysqld")
@@ -127,6 +151,40 @@ func TestStartStopLifecycle(t *testing.T) {
 	}
 	if supervisor.Status().State != StateStopped {
 		t.Fatalf("state = %s, want stopped", supervisor.Status().State)
+	}
+}
+
+func TestConfigFileIsUsedForInitializeAndStart(t *testing.T) {
+	root := t.TempDir()
+	binary := filepath.Join(root, "mysqld")
+	configFile := filepath.Join(root, "config", "mysql", "my.cnf")
+	if err := os.MkdirAll(filepath.Dir(configFile), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(configFile, []byte("[mysqld]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	writeConfigAwareMysqld(t, binary, configFile)
+
+	socket := filepath.Join(root, "mysql.sock")
+	supervisor, err := New(Config{
+		Binary: binary, ConfigFile: configFile, DataDir: filepath.Join(root, "data"), SocketPath: socket,
+		Port: freeTCPPort(t), LogPath: filepath.Join(root, "logs", "mysql.log"), SecretsFile: filepath.Join(root, "secrets", "mysql-root"),
+		StartupTimeout: 5 * time.Second, StopTimeout: 5 * time.Second,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := supervisor.Initialize(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := supervisor.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := supervisor.Stop(ctx); err != nil {
+		t.Fatal(err)
 	}
 }
 

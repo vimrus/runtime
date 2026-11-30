@@ -96,7 +96,7 @@ docker run --detach --name "${container}" \
     --volume "${work}/app:/shared:rw" \
     --volume "${work}/runtime.toml:/runtime-config/runtime.toml:ro" \
     "${RUNTIME_IMAGE}" \
-    -c 'mkdir -p /shared/config /shared/logs /shared/observability /shared/spool && cp /runtime-config/runtime.toml /shared/config/runtime.toml && sed "s#\${ZENTAO_RUNTIME_PHP_ROOT}#/opt/zentao#g" /opt/zentao/config/php.ini > /shared/config/php.ini && exec zentao serve --install-root /shared' >/dev/null
+    -c 'mkdir -p /shared/config/php /shared/logs /shared/observability /shared/spool && cp /runtime-config/runtime.toml /shared/config/runtime.toml && sed "s#\${ZENTAO_RUNTIME_PHP_ROOT}#/opt/zentao#g" /opt/zentao/config/php/php.ini > /shared/config/php/php.ini && exec zentao serve --install-root /shared' >/dev/null
 
 wait_ready
 
@@ -135,7 +135,7 @@ echo "first conversion: ${first}"
 echo "${first}" | jq -e '.events > 0 and .segments >= 1 and .malformed == 0' >/dev/null \
     || { echo "expected converted events from access/runtime JSONL" >&2; exit 1; }
 
-docker exec "${container}" sh -c "find /shared/observability/logs/schema=v1 -type f -name '*.parquet' -path '*/node=/*' | grep -q ." \
+docker exec "${container}" sh -c "find /shared/observability/logs -type f -name '*.parquet' -path '*/node=/*' | grep -q ." \
     || { echo "no Parquet published for the single-node deployment" >&2; exit 1; }
 docker exec "${container}" test -f "/shared/logs/.jsonl-state.json" \
     || { echo "converter state file missing" >&2; exit 1; }

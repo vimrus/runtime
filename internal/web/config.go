@@ -230,7 +230,7 @@ func Config(options Options) *caddy.Config {
 	if options.OLAPBridge.Enabled {
 		olapListen := options.OLAPBridge.Listen
 		if olapListen == "" {
-			olapListen = "127.0.0.1:8083"
+			olapListen = "127.0.0.1:8049"
 		}
 		servers["olap"] = &caddyhttp.Server{
 			Listen:            []string{olapListen},
@@ -485,6 +485,14 @@ func applicationRoute(app App, workerEntries []string) caddyhttp.Route {
 // handlers for one application document root.
 func applicationInnerRoutes(app App, workerEntries []string) caddyhttp.RouteList {
 	root := app.Root
+	legacyOLAPRoute := caddyhttp.Route{
+		MatcherSetsRaw: []caddy.ModuleMap{{
+			"path": caddyconfig.JSON(caddyhttp.MatchPath{"/data/olap", "/data/olap/*"}, nil),
+		}},
+		HandlersRaw: []json.RawMessage{caddyconfig.JSONModuleObject(caddyhttp.StaticResponse{
+			StatusCode: caddyhttp.WeakString(strconv.Itoa(http.StatusForbidden)),
+		}, "handler", "static_response", nil)},
+	}
 	rewriteRoute := caddyhttp.Route{
 		MatcherSetsRaw: []caddy.ModuleMap{{
 			"file": caddyconfig.JSON(fileserver.MatchFile{
@@ -511,7 +519,7 @@ func applicationInnerRoutes(app App, workerEntries []string) caddyhttp.RouteList
 			Root: root,
 		}, "handler", "file_server", nil)},
 	}
-	return caddyhttp.RouteList{rewriteRoute, phpRoute, fileRoute}
+	return caddyhttp.RouteList{legacyOLAPRoute, rewriteRoute, phpRoute, fileRoute}
 }
 
 func appFileRoots(app App) []string {

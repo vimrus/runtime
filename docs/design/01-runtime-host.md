@@ -195,8 +195,8 @@ Runtime 制品不包含应用代码。应用是独立的平台无关制品，Hos
 - 每个应用使用独立的数据库环境、数据目录（附件位于 `<ZT_DATA_ROOT>/upload`）、
   Session、临时和日志根（`ZENTAO_LOG_DIR=<dataDir>/observability/raw-logs`）；
   Host 为每个应用注入 `ZT_WEB_ROOT`、`ZT_APP_ID`、`ZT_DATA_ROOT`、`ZT_TMP_ROOT`、
-  `ZT_SESSION_PATH`、`ZT_APISESSION_PATH`、`ZT_BACKUP_PATH`、`ZENTAO_LOG_DIR`，
-  启用观测时再注入该应用专属的 `ZENTAO_OBSERVABILITY_*`；显式配置的 `env` 优先。
+  `ZT_SESSION_PATH`、`ZT_BACKUP_PATH`、`ZENTAO_LOG_DIR`，启用观测时再注入该
+  应用专属的 `ZENTAO_OBSERVABILITY_*`；显式配置的 `env` 优先。
 - 子目录前缀只作用于文件查找与 `PATH_INFO`/`SCRIPT_NAME`：PHP 仍会收到
   带前缀的原始 `REQUEST_URI`，应用的公开前缀通过 `ZT_WEB_ROOT` 提供
   （实测结论，2026-10-10，真实开源版/IPD 版应用包）。

@@ -78,7 +78,7 @@ Runtime/Caddy/PHP 日志
 - 每个节点写 `runtime[-<nodeID>].jsonl`、`access[-<nodeID>].jsonl`。
 - JSONL 段封闭后由转换器解析，批量进入 Publisher。
 - Publisher 攒批（`minBatchRows/minBatchBytes/maxFlushInterval`）后生成
-  `parquet/logs/schema=v1/date=YYYY-MM-DD/hour=HH/node=<nodeID>/part-*.parquet`。
+  `parquet/logs/date=YYYY-MM-DD/hour=HH/node=<nodeID>/part-*.parquet`。
 - 无合规审计要求，原始 JSONL 在“转换成功并校验通过”后删除，不长期保留。
 - 查询时 JSONL 只覆盖“尚未转换的 active/新段”，已转换历史只查 Parquet，
   因此不会出现 JSONL 与 Parquet 重复。
@@ -102,7 +102,7 @@ Runtime/Caddy/PHP 日志
 ```text
 parquet/
   logs/       # Runtime/Caddy/PHP 日志
-    schema=v1/date=YYYY-MM-DD/hour=HH/node=<nodeID>/part-*.parquet
+    date=YYYY-MM-DD/hour=HH/node=<nodeID>/part-*.parquet
   manifest/   # 每域/表一个 Manifest
 ```
 

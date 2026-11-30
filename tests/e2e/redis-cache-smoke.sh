@@ -52,7 +52,7 @@ response="$(docker run --rm --name "${container}" \
     --env ZENTAO_SERVICE_ROOT=/work/service \
     --volume "${work}:/work:ro" \
     "${RUNTIME_IMAGE}" \
-    -c 'sed "s#\${ZENTAO_RUNTIME_PHP_ROOT}#/opt/zentao#g" /opt/zentao/config/php.ini > /tmp/php.ini && /opt/zentao/php/bin/php -c /tmp/php.ini /work/redis.php')"
+    -c 'sed "s#\${ZENTAO_RUNTIME_PHP_ROOT}#/opt/zentao#g" /opt/zentao/config/php/php.ini > /tmp/php.ini && /opt/zentao/bin/php/bin/php -c /tmp/php.ini /work/redis.php')"
 echo "${response}" | jq -e '
     .set == true and
     .get.a == 1 and

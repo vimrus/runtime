@@ -333,6 +333,7 @@ AS CASE
 禁止默认同步：
 
 - `zt_config` 等系统配置表。
+- `zt_metriclib` 等指标结果大表，查询继续使用业务度量数据。
 - 密码、Token、Session、许可证和私钥字段。
 - 附件正文、完整请求/响应和大文本字段。
 - 未纳入 BI 白名单的表。
@@ -347,7 +348,8 @@ primaryKey
 columns
 excludedColumns
 syncMode
-watermarkColumn
+idWatermark
+changeWatermarks
 idChunkSize
 targetPartBytes
 fullReconcileInterval
@@ -380,24 +382,34 @@ deletionPolicy
 
 #### rewrite
 
-当前适用于 Bug、任务、需求、项目和用例等可变表：
+当前适用于 Bug、任务、需求、项目、用例、文档和测试执行等可变表：
 
 - `rewrite` 表示按稳定 bucket 重写受影响分区。
 - 使用稳定的数值主键区间或 hash bucket 分区。
-- 根据 ID 和 `lastEditedDate` 水位找出变更 bucket。
+- 同时使用受安全 ID 上界约束的新增 ID，以及 `createdDate`、`editedDate`、
+  `deletedDate` 的重叠时间窗口找出变更 bucket。
 - 重新读取整个 bucket 并生成新 part。
 - Manifest 原子切换到新 part。
 - bucket 内更新、软删除和硬删除自然消失。
 
 优先使用数值 ID 区间，避免按日期分区导致记录修改后跨分区移动。
+ID 增量水位只用于数值、非空且唯一的 `id`；其他主键直接降级为 snapshot。
 
-迁移为 `zt_bug`、`zt_task`、`zt_story`、`zt_project`、`zt_case` 增加
-`idx_lastEditedDate` 索引；同步配置测试会校验每个 rewrite 表的时间水位
-都有对应索引，防止 15 分钟增量退化为全表扫描。
+`createdDate` 用于覆盖“较小 ID 晚提交”的新增记录，`editedDate` 覆盖普通编辑，
+`deletedDate` 覆盖独立软删除。`zt_testrun` 不依赖 `lastRunDate`，因为后者只
+表示用例最后一次执行时间，无法覆盖指派、状态、顺序和用例版本变更。
+
+已有表从 `snapshot` 切换为 `rewrite` 时，PHP 同步器先下线旧 Manifest，
+把 generation 和水位重置为零，再执行完整 bucket 重建，避免旧 `all` bucket
+与新 bucket 同时可见。只有全部 bucket 成功并更新 `syncMode` 后才重新标记就绪。
+
+内置 rewrite 表为 `createdDate`、`editedDate`、`deletedDate` 增加首列索引。
+动态发现的自定义表只把已存在首列索引的辅助水位加入候选查询，防止 15 分钟
+增量退化为全表扫描；编辑时间主水位保持兼容旧表。
 
 ### 6.4 水位和幂等
 
-建议新增业务库同步状态表，暂定名 `zt_bisync`：
+建议新增业务库同步状态表 `zt_olapsync`：
 
 | 字段 | 含义 |
 | --- | --- |
@@ -419,11 +431,22 @@ deletionPolicy
 
 - `sourceTable` 唯一；Schema 升级时替换该表的同步状态和数据集版本。
 - 同步任务必须有租约，避免多节点并发写同一张表。
+- 到期判断、增量窗口和租约基准统一使用业务数据库时间；PHP 不把数据库
+  墙钟时间转换成其他时区再与本地 `time()` 比较。
 - 每次批次使用稳定 `batchID`，重试幂等。
 - 水位必须保留安全重叠窗口，避免事务提交晚于查询读取。
 - 发布成功但水位更新失败时，用同一 batch 重试，不生成重复数据。
+- 租约丢失后的失败落库必须使用本 worker 的原 version/owner 做 CAS，
+  不允许重新读取后覆盖新的租约持有者。
+- Runtime Manifest 与 `zt_olapsync.activeGeneration` 不一致时，只在该表
+  租约内下线旧 Manifest、重置该表 generation/水位并执行单表全量重建；
+  不重置其他表，也不触发全局无差别 rebuild。
+- `zt_olapsyncrun` 超过心跳期限且全局同步租约已释放时标记为 stale，
+  避免僵尸 running 记录阻塞后续 cron。
 - 普通增量成功只推进 `lastSuccessAt`；周期全量完成才推进 `lastFullAt`，
   避免高频增量不断重置全量对账周期。
+- 新增记录查询必须带读取前 `MAX(id)` 安全上界；ID 水位用于快速筛选 bucket，
+  不是晚提交事务的唯一正确性边界。
 - append 表执行周期全量时，以读取前 `MAX(id)` 为上界生成快照，避免读取
   期间新增的记录被快照提前包含后又被下一轮 append 重复追加。
 
@@ -443,7 +466,7 @@ deletionPolicy
 
 ### 6.6 硬删除
 
-- 软删除通过 `editedDate` 更新捕获。
+- 软删除通过 `deletedDate` 和 `editedDate` 的重叠窗口捕获。
 - 小表通过周期全量快照收敛。
 - 大表通过周期性 bucket 对账收敛。
 - 需要精确捕获硬删除时，再评估 MySQL Binlog、PostgreSQL WAL 和对应 CDC。
@@ -555,6 +578,8 @@ Manifest 示例：
 - 查询开始时固定 Manifest generation。
 - Manifest 切换后保留旧 part 至少一个查询宽限期，例如 1 小时。
 - 宽限期结束后再清理不被任何活跃 generation 引用的 part。
+- 排除表退役请求按 dataRoot 和排除清单指纹去重，只在配置变化后执行；
+  任一退役请求失败都必须进入同步失败结果，不能静默忽略。
 
 Runtime 每小时执行一次清理：默认删除一小时前已不被当前 Manifest 引用的
 Parquet 和过期 `.parquet.tmp`，以及三小时前仍无活动的 staging 目录。
@@ -625,7 +650,7 @@ POST /internal/runtime/olap/v1/query
 ```json
 {
   "schemaVersion": 1,
-  "compatibilityVersion": 2,
+  "compatibilityVersion": 3,
   "columns": [],
   "columnTypes": {},
   "rows": [],
@@ -652,6 +677,8 @@ POST /internal/runtime/olap/v1/query
 - 只允许单条 `SELECT` 或 `WITH ... SELECT`。
 - 禁止 DDL、DML、`COPY`、`ATTACH`、`INSTALL`、`LOAD`、`PRAGMA`。
 - 禁止任意文件路径、HTTP/S3、环境变量和 Extension。
+- 禁止 `FROM/JOIN` 后直接使用字符串文件路径，以及 `SNIFF_CSV`、
+  `PARQUET_METADATA` 等文件读取或探测函数。
 - 只允许 Manifest 中登记的逻辑表和只读视图。
 - SQL 模板和兼容函数来自 Runtime 内置清单。
 - 查询资源独立于 Web 请求线程池生命周期，但客户端断开必须取消查询。
@@ -687,7 +714,7 @@ driver = mysql | dm | pgsql | duckdb
 当前路由规则：
 
 1. `[olap] enabled = false` 或应用未收到 OLAP Bridge 环境变量时走业务库。
-2. `zt_bisync` 中所有白名单表至少完成过一次同步后，读查询自动走 DuckDB。
+2. `zt_olapsync` 中所有白名单表至少完成过一次同步后，读查询自动走 DuckDB。
 3. 显式 `driver = duckdb` 不会回退业务库。
 4. 已经路由到 DuckDB 后出现查询失败时返回错误，不静默回退，避免掩盖
    Schema、权限或数据同步故障。
@@ -698,7 +725,7 @@ driver = mysql | dm | pgsql | duckdb
 ```toml
 [olap]
 enabled = true
-bridgePort = 8083
+bridgePort = 8049
 queryThreads = 4
 queryMemoryLimit = "1GB"
 queryTimeout = "30s"
@@ -760,6 +787,7 @@ Runtime 只负责接收发布和执行查询，不主动调度应用同步。表
 | Parquet 写入失败 | 删除未发布临时文件，旧 Manifest 继续可见 |
 | Manifest 更新前崩溃 | part 成为孤儿，由清理任务回收 |
 | Manifest 更新后水位更新失败 | 相同 batchID 重试，Runtime 按 SyncID + generation 幂等 |
+| 单表或全量数据漂移 | 使用 `bi-rebuildData` CLI 在租约内执行全量 snapshot/rewrite |
 | 查询超时 | 返回稳定错误码，不占用长期连接 |
 | DuckDB 查询失败 | 返回错误并保留旧 Manifest；由管理员关闭 BI 完成整体回滚 |
 | NFS/共享存储不可用 | 停止发布，查询继续使用已加载 Manifest 或明确报错 |
@@ -802,7 +830,7 @@ Runtime 只负责接收发布和执行查询，不主动调度应用同步。表
 
 | ID | 工作 |
 | --- | --- |
-| BI-SYNC-01 | 定义 `zt_bisync` 状态模型和跨数据库 DDL |
+| BI-SYNC-01 | 定义 `zt_olapsync` 状态模型和跨数据库 DDL |
 | BI-SYNC-02 | 定义表同步规格 Schema |
 | BI-SYNC-03 | 实现 staging NDJSON 协议 |
 | BI-SYNC-04 | 实现 Runtime OLAP Manifest 和 Publisher |
@@ -864,14 +892,23 @@ Runtime 只负责接收发布和执行查询，不主动调度应用同步。表
   白名单和固定行过滤；`zt_config` 只同步 `installedDate`、`version` 两行。
 - PHP DAO 流式导出 NDJSON staging，`snapshot`、`append`、`rewrite` 三种发布
   模式均已接通 Runtime。
-- `rewrite` 首次同步覆盖空和有效 bucket，周期全量。增量同时查询
-  `id > watermarkID` 与 `lastEditedDate` 重叠时间窗口，再按 ID 归桶重写。
-- `zt_bisync` 已实现状态初始化、CAS 租约、generation 进度、错误记录、
+- `rewrite` 首次同步覆盖空和有效 bucket，周期全量。增量查询
+  `id > watermarkID AND id <= safeMaxID`，并分别扫描已索引的
+  `createdDate`、`editedDate`、`deletedDate` 重叠窗口，再按 ID 去重成 bucket。
+- `zt_olapsync` 已实现状态初始化、CAS 租约、generation 进度、错误记录、
   `lastSuccessAt` 与独立 `lastFullAt`。
 - 新增 `bi.syncData` cron，15 分钟调度一次；单任务上限 2 小时，所有同步
   读取强制走业务库主库。
+- 新增 `bi.rebuildData` CLI 运维命令，支持单表、多表和全部表全量刷新；
+  保留当前 generation 与水位，通过表配置选择 snapshot 或全 bucket rewrite。
 - Runtime 实现 Manifest、带 checksum 的原子 Parquet 发布、空 bucket
   Parquet、应用级 Token、发布/查询 Bridge 和 deep health。
+- 独立 `zentao-daemon manager` 使用固定本机控制入口管理 `olap serve` 子进程；PHP 在保存
+  配置和同步前读取数据库并执行 `olap ensure`，manager 负责端口/目录切换、
+  健康检查、失败回滚和子进程异常重启。
+- 同步来源改为运行时动态目录：内置表通过数据库元数据发现，包含和工作流
+  动态生成的 `zt_flow_*` 表。历史流水、日志、队列和运行时表强制排除；
+  引用排除表的查询回退业务数据库，旧 Manifest 由 `unpublish` 清理。
 - Runtime 从 Manifest 装配基础表及 `ztv_*` 语义视图，查询限制单条只读 SQL、
   文件函数、写操作、超时、内存、并发、行数和 offset；DuckDB 文件访问进一步
   限制在当前应用数据集目录。

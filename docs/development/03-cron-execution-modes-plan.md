@@ -4,6 +4,9 @@
 > `bin/roadrunner/`、`www/worker.php`、`www/cron.php`、`www/.rr.yaml`），
 > 定时任务只保留 Runtime 与 Web fallback 两种执行模式，优先级为
 > `Runtime > Web fallback`。本文中与 RoadRunner 相关的章节仅作历史记录。
+>
+> **后续变更**：经典 PHP-FPM/Apache 部署增加 `zentao-daemon`。Manager 启动多个
+> `bin/php/cron-runner.php --roles=all` 子进程并共享 `web` 模式租约。
 
 ## 1. 文档信息
 

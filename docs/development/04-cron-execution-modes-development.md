@@ -5,6 +5,9 @@
 > `cron::rrSchedule()/rrConsume()` 入口随之删除，定时任务只保留 Runtime 与
 > Web fallback 两种执行模式，优先级为 `Runtime > Web fallback`。本文中与
 > RoadRunner 相关的入口、验收证据和待办仅作历史记录。
+>
+> **后续变更**：经典部署由 `zentao-daemon manager` 启动多个 PHP
+> `cron-runner.php --roles=all` 子进程，共享现有 `web` 模式租约。
 
 ## 1. 文档范围
 

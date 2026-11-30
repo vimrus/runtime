@@ -36,13 +36,15 @@ trap cleanup EXIT
 
 mkdir -p \
     "${work}/config" \
+    "${work}/bin" \
     "${work}/lib/php" \
     "${work}/apps/zentao/www" \
     "${work}/apps/zentao/service"
-ln -s "${stage}/php" "${work}/php"
-cp -a "${stage}/config/php.ini" "${work}/config/php.ini"
-if [[ -d "${stage}/config/conf.d" ]]; then
-    cp -a "${stage}/config/conf.d" "${work}/config/conf.d"
+ln -s "${stage}/bin/php" "${work}/bin/php"
+mkdir -p "${work}/config/php"
+cp -a "${stage}/config/php/php.ini" "${work}/config/php/php.ini"
+if [[ -d "${stage}/config/php/conf.d" ]]; then
+    cp -a "${stage}/config/php/conf.d" "${work}/config/php/conf.d"
 fi
 cp "${stage}/lib/php/runtime-process.php" "${work}/lib/php/runtime-process.php"
 

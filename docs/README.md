@@ -27,6 +27,7 @@
 - [OLAP Parquet 同步与 DuckDB 查询方案](./design/11-bi-parquet-query-plan.md)（基础链路已实现，默认开启）：OLAP 数据同步、Manifest、DuckDB 查询、三引擎 SQL 兼容和实施计划。
 - [Runtime 多节点配置自动诊断](./design/12-cluster-config-consistency.md)：复用 `zt_servernode`，自动检查应用、日志、OLAP、Queue、Cache、Session 和共享存储配置；配置差异只显示错误，不阻断业务。
 - [常驻 PHP 进程](./design/13-resident-php-process.md)：由 Runtime 监管 PHP CLI 常驻子进程，并提供应用侧本机鉴权 RPC。
+- [禅道后台守护进程](./design/14-zentao-daemon.md)：PHP-FPM/Apache 部署下统一管理 OLAP 与持久队列 runner，替代 RoadRunner。
 
 ### 契约
 
@@ -44,6 +45,10 @@
 - [定时任务执行模式兼容开发计划](./development/03-cron-execution-modes-plan.md)
 - [定时任务多运行模式开发文档](./development/04-cron-execution-modes-development.md)
 - [Runtime 日志系统开发文档](./development/05-logging-system-development.md)
+
+## 后台守护进程
+
+- [禅道后台守护进程](standalone-daemon.md)：`zentao-daemon` 的命令、OLAP 和持久队列进程模型。
 - [Runtime 多节点配置自动诊断开发文档](./development/06-cluster-config-consistency-development.md)
 
 定时任务开发顺序为：先阅读执行模式兼容开发计划，再按开发文档中的实现、测试和验收状态推进。Queue Bridge 的字段、错误码和版本约束以[PHP Queue Bridge v1 契约](./design/contracts/queue-bridge-v1.md)为准；编译、安装、配置和多节点部署不属于开发文档，分别参见上面的用户文档。

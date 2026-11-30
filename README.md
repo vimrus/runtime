@@ -4,7 +4,7 @@ ZenTao Runtime（可执行文件：`zentao`）是禅道的统一运行环境。�
 
 本文中的 `/opt/zentao` 是 Linux Runtime 根目录示例。Runtime 会根据可执行文件位置自动识别根目录，配置中的相对路径也以该目录为基准。
 
-文中的 `zentao` 和 `./bin/zentao` 指向同一个程序：前者要求程序已加入 `PATH`，后者是在 Runtime 根目录下直接调用二进制文件。未配置 `PATH` 时请使用 `./bin/zentao`；Windows 对应为 `runtime\\zentao.exe`。
+文中的 `zentao` 和 `./bin/zentao` 指向同一个程序：前者要求程序已加入 `PATH`，后者是在 Runtime 根目录下直接调用二进制文件。未配置 `PATH` 时请使用 `./bin/zentao`；Windows 对应为 `bin\\zentao.exe`。
 
 ## 产品形态
 
@@ -78,12 +78,19 @@ docker compose -f packaging/docker/compose.yaml --profile full up -d
 
 ```text
 /opt/zentao/
-  bin/zentao               Runtime 程序
+  bin/zentao               Runtime 主程序
+  bin/zentao-daemon        Web 外后台守护进程（OLAP 与持久队列）
+  bin/php/                 PHP、扩展、ionCube 和依赖库
+  bin/mysql/               Full 版 MySQL 程序
   lib/php/runtime-process.php  Runtime Process RPC SDK
   apps/zentao-ipd-22.6/    可拔插应用目录（应用代码，由配置装载）
   data/apps/zentao-ipd/    应用数据：附件（upload/）、Session、备份、观测数据（多节点共享）
   tmp-local/zentao-ipd/    应用临时区：缓存、编译产物、SQLite（节点本地）
   config/runtime.toml      Runtime 固定配置
+  config/php/php.ini       PHP 主配置
+  config/php/conf.d/       PHP 扩展配置
+  config/php/dm_svc.conf   达梦客户端配置
+  config/mysql/my.cnf      Full 版 MySQL 配置
   data/observability/      Runtime 自身遥测数据集：访问/运行日志与自监控指标
   logs/                    Runtime、访问和 PHP 日志
   run/                     PID、控制 socket（节点本地）

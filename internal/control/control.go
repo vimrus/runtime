@@ -4,14 +4,16 @@ package control
 import (
 	"context"
 	"encoding/json"
+	"time"
 )
 
 const ProtocolVersion = 1
 
 // Options configures control-plane hardening.
 type Options struct {
-	Authorizer Authorizer
-	Auditor    Auditor
+	Authorizer     Authorizer
+	Auditor        Auditor
+	RequestTimeout time.Duration
 }
 
 type Request struct {

@@ -46,6 +46,9 @@ mode、PHP CLI、应用深探针和缓存扩展边界。
 
 详见[BI / OLAP 接入](bi-olap.md)。
 
+PHP-FPM/Apache 部署使用
+[禅道后台守护进程](standalone-daemon.md)，由它统一管理 OLAP 和持久队列 runner。
+
 ## 运维与健康检查
 
 介绍 liveness、readiness、deep health、Control Plane、CLI、配置重载、进程

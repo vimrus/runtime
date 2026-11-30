@@ -301,16 +301,17 @@ Runtime 不提供 Session 数据服务。PHP `php.ini` 是 Handler 和连接参�
 
 ### 10.2 禅道现有代码适配
 
-当前 `framework/base/router.class.php::startSession()` 存在两个与配置所有权冲突的行为：
+当前 `framework/base/application.class.php::startSession()` 的 Session 边界如下：
 
 - `session.save_handler=files` 时会用 `ZT_SESSION_PATH` 或 `tmp/session` 覆盖 `php.ini` 中的 `session.save_path`，并注册 `ztSessionHandler`。
-- 部分 API 请求由 `$useToken` 分支强制使用本地 `tmp/apisession`，即使 `php.ini` 已选择 Redis。
+- 长期 `at_` API Token 通过数据库 `zt_apitoken` 认证，不启动 PHP Session。
+- `ss_` Token 和浏览器 Session 使用统一 PHP Session 后端；不再存在独立 `apisession` 目录。
 
 实现阶段必须完成以下适配：
 
 1. 普通 Session 使用 `php.ini` 选定的 Handler；文件模式尊重显式 `session.save_path`，仅在未设置时回退到 `ZT_SESSION_PATH` 或 `tmp/session`。若继续保留环境变量覆盖，优先级必须固定、可诊断且在所有节点一致。
 2. `ztSessionHandler` 当前只对单次写操作使用 `LOCK_EX`，没有覆盖完整读写周期。NFS 文件模式必须改用 PHP 原生文件 Handler，或为自定义 Handler 实现并验证等价的跨节点文件锁；不能按现状直接宣称支持并发 Session。
-3. 浏览器 Session、`ss_` Session Token 和确实需要 Session 的 API 流程必须遵循多节点共享后端。API 若需要独立存储空间，NFS 使用独立共享子目录，Redis 使用独立 key prefix，不能回退到节点本地 `apisession`。
+3. 浏览器 Session 和 `ss_` Session Token 必须遵循多节点共享后端；长期 API Token 的数据库可用性由应用认证路径诊断。
 4. 安装检查从“本地目录可写”扩展为按实际 Handler 检查；帮助文案不能只提示 `files`。
 
 ### 10.3 NFS 文件 Session
@@ -379,7 +380,8 @@ Linux/Docker 多节点正式支持 NFS。Windows 的 NFS Client、服务账号�
 ### 11.5 DuckDB/Parquet 数据集
 
 - 不在 NFS 上创建可写 `.duckdb` 文件。
-- 指标和日志使用不同根目录，按 `schema/date/hour/node` 分区。
+- 指标和日志使用不同根目录，按 `date/hour/node` 分区；Schema 版本保存在事件
+  字段和上报协议中。
 - 每个节点只写、重试和清理自己的 `node=<nodeID>` 目录，任一节点可以读取所有已发布分区。
 - 批次先写 `.<batchID>.parquet.tmp`，完成 DuckDB 关闭和校验后在同一 NFS 文件系统内原子 rename 为 `part-<batchID>.parquet`。
 - 查询只匹配最终 `.parquet` 文件，不读取临时文件。

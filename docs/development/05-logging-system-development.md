@@ -334,7 +334,7 @@ segment 单独生成一个小批次。
 目录结构为：
 
 ```text
-<datasetRoot>/logs/schema=v1/date=YYYY-MM-DD/hour=HH/node=<nodeID>/part-<batchID>.parquet
+<datasetRoot>/logs/date=YYYY-MM-DD/hour=HH/node=<nodeID>/part-<batchID>.parquet
 ```
 
 禁止跨文件系统移动临时文件，禁止追加或覆盖已经发布的 part，禁止多个节点写入同一 node 分区。

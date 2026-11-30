@@ -20,7 +20,7 @@ func TestBuildLogsTemplate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(template, "read_parquet('/var/lib/zentao/observability/logs/schema=v1/date=*/hour=*/node=*/part-*.parquet'") {
+	if !strings.Contains(template, "read_parquet('/var/lib/zentao/observability/logs/date=*/hour=*/node=*/part-*.parquet'") {
 		t.Fatalf("template must pin dataset root: %s", template)
 	}
 	if strings.Contains(template, "rm -rf") || strings.Contains(template, "secret") {

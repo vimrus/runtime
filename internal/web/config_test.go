@@ -90,6 +90,19 @@ func TestConfigEnablesRuntimeFileIntercept(t *testing.T) {
 	}
 }
 
+func TestConfigBlocksLegacyOLAPStaticFiles(t *testing.T) {
+	rendered := renderConfig(t, testOptions())
+	for _, want := range []string{
+		`"path":["/data/olap","/data/olap/*"]`,
+		`"handler":"static_response"`,
+		`"status_code":"403"`,
+	} {
+		if !strings.Contains(rendered, want) {
+			t.Fatalf("rendered configuration is missing %s\n%s", want, rendered)
+		}
+	}
+}
+
 func TestConfigEnablesMultipleApplicationWorkers(t *testing.T) {
 	options := testOptions()
 	options.Apps[0].Worker = true
@@ -197,12 +210,12 @@ func TestConfigRoutesOLAPBridge(t *testing.T) {
 	options := testOptions()
 	options.OLAPBridge = OLAPBridgeOptions{
 		Enabled: true,
-		Listen:  "127.0.0.1:8083",
+		Listen:  "127.0.0.1:8049",
 		Tokens:  []string{"olap-token"},
 	}
 	rendered := renderConfig(t, options)
 	for _, want := range []string{
-		`"listen":["127.0.0.1:8083"]`,
+		`"listen":["127.0.0.1:8049"]`,
 		`"/internal/runtime/olap/v1/publish"`,
 		`"/internal/runtime/olap/v1/query"`,
 		`"tokens":["olap-token"]`,

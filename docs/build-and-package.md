@@ -17,9 +17,10 @@ scripts/native/build-linux.sh
 产物位于 `dist/runtime-linux-amd64/` 或 `dist/runtime-linux-arm64/`。Linux Runtime 不做正式交叉编译；构建 arm64 时请在 arm64 Linux 主机或原生 arm64 Runner 上执行。构建脚本会使用 `packaging/runtime/Dockerfile` 生成 Runtime 制品并执行校验。
 
 `dist/runtime-linux-<arch>/` 同时也是可运行的安装根目录（`bin/zentao serve`
-可直接在该目录执行）。重新构建时脚本只替换 Runtime 自己的文件（`bin/`、
-`php/`、`config/php.ini`、`config/conf.d`、`config/dm_svc.conf`、
-`config/runtime.example.toml`），操作方放置的内容——`config/runtime.toml`、
+可直接在该目录执行）。重新构建时脚本只替换 Runtime 自己的文件
+（`bin/zentao`、`bin/zentao-daemon`、`bin/php/`、`config/php/`、`config/runtime.example.toml`），
+并保留 Full 包的 `bin/mysql/` 和 `config/mysql/`。操作方放置的内容——
+`config/runtime.toml`、
 已安装的应用目录（`app/`、`apps/`）、`data/`、`logs/`、`run/`、
 `tmp-local/`、`data/observability/`、`spool/`——会被保留。
 
@@ -51,7 +52,9 @@ Set-Location C:\path\to\runtime
 .\scripts\windows\build.ps1
 ```
 
-默认输出 `dist/runtime-windows-x64/`。脚本会校验锁定归档，编译 MSVC/COFF DuckDB，构建 `runtime\zentao.exe`，复制 PHP、扩展和 ionCube，并执行 PHP 与 Parquet 冒烟验证。仅在已有 DuckDB 缓存时才使用：
+默认输出 `dist/runtime-windows-x64/`。脚本会校验锁定归档，编译 MSVC/COFF
+DuckDB，构建 `bin\zentao.exe`，复制 PHP、扩展和 ionCube 到 `bin\php`，
+并执行 PHP 与 Parquet 冒烟验证。仅在已有 DuckDB 缓存时才使用：
 
 ```powershell
 .\scripts\windows\build.ps1 -SkipDuckDB

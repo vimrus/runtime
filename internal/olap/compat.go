@@ -2,8 +2,9 @@
 package olap
 
 const (
-	// SQLCompatibilityVersion identifies the bundled MySQL compatibility layer.
-	SQLCompatibilityVersion = 2
+	// SQLCompatibilityVersion identifies the bundled SQL compiler, validator,
+	// and MySQL compatibility contract.
+	SQLCompatibilityVersion = 3
 )
 
 // DuckDBCompatibilitySQL returns the versioned macro bootstrap required before

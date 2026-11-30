@@ -61,7 +61,7 @@ func (c *Cleaner) CleanOwn(ctx context.Context) (Result, error) {
 			days = c.config.MetricsDays
 		}
 		cutoff := time.Now().UTC().Add(-time.Duration(days) * 24 * time.Hour)
-		dateRoot := filepath.Join(c.config.DatasetRoot, string(kind), "schema=v1")
+		dateRoot := filepath.Join(c.config.DatasetRoot, string(kind))
 		dates, err := os.ReadDir(dateRoot)
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {

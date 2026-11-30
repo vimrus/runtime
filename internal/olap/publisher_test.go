@@ -134,6 +134,37 @@ func TestPublisherRejectsGenerationConflict(t *testing.T) {
 	}
 }
 
+func TestPublisherUnpublishRemovesManifest(t *testing.T) {
+	publisher, datasetRoot, stagingRoot := newTestPublisher(t, 1)
+	stageOLAPRequest(t, stagingRoot, "unpublish-1")
+	if _, err := publisher.Publish(context.Background(), PublishRequest{
+		SchemaVersion:      DatasetSchemaVersion,
+		Table:              "zt_bug",
+		Mode:               ModeSnapshot,
+		SyncID:             "unpublish-1",
+		ExpectedGeneration: 0,
+		Schema:             testOLAPSchema(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := publisher.Unpublish(context.Background(), UnpublishRequest{SchemaVersion: DatasetSchemaVersion, Table: "zt_bug"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !result.Removed || result.Generation != 1 {
+		t.Fatalf("unexpected unpublish result: %#v", result)
+	}
+	if _, err := os.Stat(filepath.Join(datasetRoot, "manifests", "zt_bug.json")); !os.IsNotExist(err) {
+		t.Fatalf("manifest still exists: %v", err)
+	}
+
+	result, err = publisher.Unpublish(context.Background(), UnpublishRequest{SchemaVersion: DatasetSchemaVersion, Table: "zt_bug"})
+	if err != nil || result.Removed {
+		t.Fatalf("second unpublish should be idempotent: %#v %v", result, err)
+	}
+}
+
 func TestPublisherCleanupRemovesOnlyExpiredUnreferencedFiles(t *testing.T) {
 	publisher, datasetRoot, stagingRoot := newTestPublisher(t, 1)
 	schema := testOLAPSchema()

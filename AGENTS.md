@@ -103,7 +103,7 @@ Runtime/Full 打包、签名供应链和 CI workflow。
 - 一个 Runtime 实例可以托管多个应用：单一监听、单一 host，应用按 URL 子目录前缀区分，最多一个应用使用 `/`。
 - 应用在 `config/runtime.toml` 的 `[[apps]]` 中声明（`id`、`path`、`dir`、`webRoot`，可选 `dataDir`、`tmpDir`、`env`）；不做目录自动扫描。
 - 每个应用使用独立数据库和独立的附件/Session 数据根，可变数据不得写回应用代码目录。
-- Runtime 为每个应用注入 `ZT_WEB_ROOT`、`ZT_APP_ID`、`ZT_DATA_ROOT`（应用数据目录，附件位于其 `upload/`）、`ZT_TMP_ROOT`、`ZT_SESSION_PATH`、`ZT_APISESSION_PATH`、`ZT_BACKUP_PATH`、`ZENTAO_LOG_DIR`（`<dataDir>/observability/raw-logs`）；启用每应用 Queue Bridge 时还会注入该应用专属的 `ZENTAO_QUEUE_TOKEN`，启用观测时注入该应用专属的 `ZENTAO_OBSERVABILITY_*`（含 flush 模式的查询桥变量），均每次启动轮换。应用侧显式配置的环境变量优先。
+- Runtime 为每个应用注入 `ZT_WEB_ROOT`、`ZT_APP_ID`、`ZT_DATA_ROOT`（应用数据目录，附件位于其 `upload/`）、`ZT_TMP_ROOT`、`ZT_SESSION_PATH`、`ZT_BACKUP_PATH`、`ZENTAO_LOG_DIR`（`<dataDir>/observability/raw-logs`）；启用每应用 Queue Bridge 时还会注入该应用专属的 `ZENTAO_QUEUE_TOKEN`，启用观测时注入该应用专属的 `ZENTAO_OBSERVABILITY_*`（含 flush 模式的查询桥变量），均每次启动轮换。应用侧显式配置的环境变量优先。
 - 新增、替换或移除应用通过重启 Runtime 生效；首版不实现热加载。
 - `/_runtime/` 为 Runtime 保留前缀；配置校验拒绝重复前缀和嵌套前缀冲突。
 
@@ -113,7 +113,7 @@ Runtime/Full 打包、签名供应链和 CI workflow。
 - 单机默认使用本地文件 Session；多节点由部署方配置共享 NFS 文件 Session 或外部 Redis Session。
 - 多节点本地文件 Session 只允许作为显式 Sticky 降级模式，不属于标准高可用拓扑。
 - Runtime 只做 Session 配置交叉检查和 PHP 侧读写诊断；NFS/Redis 高可用由部署方负责。
-- 现有文件 Handler 和 API `apisession` 分支必须适配共享后端，不能覆盖显式 `php.ini` 配置或回退节点本地目录。
+- 浏览器 Session 和 `ss_` Session Token 必须适配共享后端，不能覆盖显式 `php.ini` 配置或回退节点本地目录；长期 `at_` API Token 由数据库认证，不使用文件 Session。
 - Linux/Docker 多节点附件使用客户提供的 NFSv4.1 共享文件系统。
 - 节点配置分别维护，但应用版本、Schema、Session Handler/共享存储配置和附件路径等部署配置必须一致。
 - 客户已有云、硬件或托管负载均衡时优先接入。

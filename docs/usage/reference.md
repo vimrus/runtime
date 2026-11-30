@@ -48,7 +48,7 @@ Runtime 不提供缓存 HTTP 端点、Cache Bridge、`ZENTAO_CACHE_*` 环境变�
 | --- | --- | --- |
 | `queue.bridgePort` | `8081` | 固定 `127.0.0.1` |
 | `observability.bridgePort` | `8082` | 固定 `127.0.0.1` |
-| `olap.bridgePort` | `8083` | 固定 `127.0.0.1`，OLAP 默认开启 |
+| `olap.bridgePort` | `8049` | 固定 `127.0.0.1`，OLAP 默认开启 |
 
 这些端口必须互不相同，也不能与 `web.listen` 的端口相同。
 Process Bridge 不占用固定配置端口，Runtime 每次启动在 `127.0.0.1` 分配临时端口。
@@ -62,7 +62,6 @@ Process Bridge 不占用固定配置端口，Runtime 每次启动在 `127.0.0.1`
 | `ZT_DATA_ROOT` | 所有应用 | 持久数据根 |
 | `ZT_TMP_ROOT` | 所有应用 | 临时目录 |
 | `ZT_SESSION_PATH` | 所有应用 | 文件 Session 目录 |
-| `ZT_APISESSION_PATH` | 所有应用 | API Session 目录 |
 | `ZT_BACKUP_PATH` | 所有应用 | 备份目录 |
 | `ZENTAO_LOG_DIR` | 所有应用 | 本地日志目录 |
 | `ZENTAO_WORKER_MAX_REQUESTS` | Worker 模式 | 每个 worker 处理多少个请求后退出并由 Runtime 重启；0 表示不限制 |
