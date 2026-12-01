@@ -90,4 +90,20 @@ esac
 
 "${repo_root}/scripts/package/verify-no-db-driver.sh" "${runtime_bin}"
 
+case "${RUNTIME_ARCH:-$(basename "${artifact_root}")}" in
+    amd64|*-amd64|*-amd64.*)
+        daemon_arch=amd64
+        daemon_glibc=2.17
+        ;;
+    arm64|*-arm64|*-arm64.*)
+        daemon_arch=arm64
+        daemon_glibc=2.17
+        ;;
+    *)
+        echo "cannot determine daemon compatibility target from artifact root: ${artifact_root}" >&2
+        exit 1
+        ;;
+esac
+"${repo_root}/scripts/build/verify-daemon-compat.sh" "${daemon_bin}" "${daemon_arch}" "${daemon_glibc}"
+
 echo "artifact verified: ${artifact_root}"

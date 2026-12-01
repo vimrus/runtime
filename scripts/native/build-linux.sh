@@ -54,6 +54,8 @@ docker buildx build \
     "${args[@]}" \
     "${repo_root}"
 
+ZENTAO_DAEMON_ARCH="${RUNTIME_ARCH}" \
+    "${repo_root}/scripts/build/zentao-daemon.sh" "${staging_dir}/bin/zentao-daemon"
 "${repo_root}/scripts/build/verify-artifact.sh" "${staging_dir}"
 
 # Replace only the Runtime-owned files. Everything else below the artifact

@@ -24,6 +24,11 @@ scripts/native/build-linux.sh
 已安装的应用目录（`app/`、`apps/`）、`data/`、`logs/`、`run/`、
 `tmp-local/`、`data/observability/`、`spool/`——会被保留。
 
+`bin/zentao-daemon` 额外使用独立的兼容构建：amd64 和 arm64 都以 glibc 2.17
+为最低基线，并从锁定 DuckDB 源码生成静态 C++ 依赖。构建结束后
+`scripts/build/verify-artifact.sh` 会校验该二进制的最高 GLIBC 符号和动态
+运行库依赖。每个 CPU 架构仍只有一个 daemon 二进制，不生成发行版专用变体。
+
 如需覆盖 Go 代理或 Debian 镜像源：
 
 ```bash

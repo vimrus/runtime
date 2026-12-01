@@ -1,0 +1,73 @@
+name: Daemon Linux compatibility
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/daemon-compat.yml"
+      - "cmd/zentao-daemon/**"
+      - "internal/olap/**"
+      - "scripts/build/build-daemon-compat.sh"
+      - "scripts/build/build-daemon-duckdb.sh"
+      - "scripts/build/compat-toolchain.sh"
+      - "scripts/build/verify-daemon-compat.sh"
+      - "scripts/build/zentao-daemon.sh"
+      - "go.mod"
+      - "go.sum"
+      - "versions.lock.json"
+  push:
+    branches:
+      - "daemon-compat/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.4.0
+        with:
+          go-version: "1.26.5"
+          cache: false
+
+      - name: Cache daemon compatibility build
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .cache/zentao-daemon
+          key: zentao-daemon-${{ matrix.arch }}-${{ hashFiles('versions.lock.json', 'scripts/build/build-daemon-duckdb.sh', 'scripts/build/build-daemon-compat.sh', 'scripts/build/compat-toolchain.sh') }}
+          restore-keys: |
+            zentao-daemon-${{ matrix.arch }}-
+
+      - name: Build Linux ${{ matrix.arch }} daemon
+        run: scripts/build/zentao-daemon.sh dist/zentao-daemon-linux-${{ matrix.arch }}
+
+      - name: Record artifact digest
+        run: |
+          sha256sum dist/zentao-daemon-linux-${{ matrix.arch }} | tee dist/zentao-daemon-linux-${{ matrix.arch }}.sha256
+          readelf --dyn-syms --wide dist/zentao-daemon-linux-${{ matrix.arch }} \
+            | grep -Eo 'GLIBC_[0-9.]+' | sort -Vu | tail -n1
+
+      - name: Upload daemon compatibility artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: zentao-daemon-linux-${{ matrix.arch }}-compatibility
+          path: |
+            dist/zentao-daemon-linux-${{ matrix.arch }}
+            dist/zentao-daemon-linux-${{ matrix.arch }}.sha256
+          if-no-files-found: error
+          retention-days: 7

@@ -572,6 +572,14 @@ Runtime 需要包含：
 
 DuckDB 优先静态链接到 `zentao-runtime`；若目标平台或官方 Binding 必须动态链接，则对应 DuckDB/C++ Runtime 必须进入明确的依赖允许列表和 staging。两种方式都必须在 manifest 中记录，不能在运行时下载 DuckDB 或 Parquet Extension。
 
+`zentao-daemon` 使用独立兼容构建，不复用 Runtime Host 的 Debian bookworm
+工具链：Linux amd64 和 arm64 都以 glibc 2.17 为最低基线，在固定 digest 的
+manylinux2014 镜像中从锁定源码生成 DuckDB 静态 bundle，并静态链接
+`libstdc++` 与 `libgcc`。arm64 的达梦客户端仍需 glibc 2.17，同时保持其
+Kylin/FT-2000 兼容要求。每个 CPU 架构只生成一个 daemon 二进制，以低版本
+构建基线向上兼容；不得按 CentOS、Ubuntu 或 Debian 拆分 daemon 包。发布前
+必须校验最高 GLIBC 符号版本和动态运行库依赖。
+
 使用 `readelf`、`ldd` 或 `lddtree` 枚举依赖，建立明确的允许列表。不能简单复制 Runner 上发现的全部 `.so`。
 
 需要在 PoC 中确定以下发布策略之一：
@@ -1300,7 +1308,8 @@ links to test reports and SBOM
 4. 付费版应用 artifact 的来源和保留策略。
 5. Windows 代码签名服务和证书托管方式。
 6. 容器镜像发布到 GHCR 还是现有企业 Registry。
-7. 首期支持的 Linux 发行版和最低 glibc 版本。
+7. 首期 Runtime 支持的 Linux 发行版和最低 glibc 版本；daemon 已固定为
+   amd64 和 arm64 glibc 2.17。
 8. 首期交付是否包含 Windows 安装器、deb 和 rpm，还是先发布压缩包。
 9. Full 包采用的 MySQL 8.4 具体 patch 版本。
 10. 正式发布需要支持的禅道历史升级起点。

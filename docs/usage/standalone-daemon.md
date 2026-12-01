@@ -130,16 +130,47 @@ Manager 只负责进程生命周期，不直连业务数据库，也不执行业
 
 ## 构建
 
+构建需要 Docker、curl、jq、readelf、sha256sum 和 tar。脚本会在固定的
+manylinux 兼容镜像中编译锁定版本的 DuckDB 和 daemon，不会使用开发机的
+glibc 或 C++ 运行库：
+
 ```bash
 scripts/build/zentao-daemon.sh
 ```
 
-构建必须使用 `duckdb` build tag。正式制品文件名：
+兼容基线：
+
+| 架构 | 最低 glibc | 其他目标限制 |
+| --- | ---: | --- |
+| amd64 | 2.17 | CPU 基线 `GOAMD64=v1` |
+| arm64 | 2.17 | CPU 基线 `GOARM64=v8.0` |
+
+构建必须使用 `duckdb` 和 `duckdb_use_static_lib`，DuckDB 在锁定的兼容镜像中
+从源码生成静态 bundle，`libstdc++` 和 `libgcc` 静态链接。每个 CPU 架构只
+生成一个二进制，通过较低 glibc 构建基线向上兼容新系统，不按发行版拆包。
+
+首次构建会下载并缓存 Go、DuckDB 源码和静态 bundle；缓存位于
+`.cache/zentao-daemon/`。正式制品文件名：
 
 ```text
 <zentao>/bin/zentao-daemon
 <zentao>/bin/zentao-daemon.exe
 ```
+
+构建结束会在兼容镜像内执行 `zentao-daemon version`，并拒绝超过目标 glibc
+基线或仍动态依赖 `libstdc++`/`libgcc_s` 的产物。
+
+可选构建变量：
+
+```text
+ZENTAO_DAEMON_ARCH=amd64|arm64
+ZENTAO_DAEMON_CACHE=<cache-root>
+ZENTAO_DAEMON_BUILD_JOBS=<parallel-jobs>
+GOPROXY=<go-module-proxy>
+```
+
+跨架构构建只有在 Docker 已配置对应模拟器时才可运行；正式 ARM64 构建应在
+原生 ARM64 Runner 上执行。
 
 ## 环境变量
 

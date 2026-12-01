@@ -48,7 +48,7 @@
 
 ## 后台守护进程
 
-- [禅道后台守护进程](standalone-daemon.md)：`zentao-daemon` 的命令、OLAP 和持久队列进程模型。
+- [禅道后台守护进程](usage/standalone-daemon.md)：`zentao-daemon` 的命令、OLAP 和持久队列进程模型。
 - [Runtime 多节点配置自动诊断开发文档](./development/06-cluster-config-consistency-development.md)
 
 定时任务开发顺序为：先阅读执行模式兼容开发计划，再按开发文档中的实现、测试和验收状态推进。Queue Bridge 的字段、错误码和版本约束以[PHP Queue Bridge v1 契约](./design/contracts/queue-bridge-v1.md)为准；编译、安装、配置和多节点部署不属于开发文档，分别参见上面的用户文档。

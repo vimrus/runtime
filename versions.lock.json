@@ -2,7 +2,32 @@
   "schema": 1,
   "go": {
     "version": "1.26.5",
-    "license": "BSD-3-Clause"
+    "license": "BSD-3-Clause",
+    "linux_amd64": {
+      "url": "https://dl.google.com/go/go1.26.5.linux-amd64.tar.gz",
+      "sha256": "5c2c3b16caefa1d968a94c1daca04a7ca301a496d9b086e17ad77bb81393f053"
+    },
+    "linux_arm64": {
+      "url": "https://dl.google.com/go/go1.26.5.linux-arm64.tar.gz",
+      "sha256": "fe4789e92b1f33358680864bbe8704289e7bb5fc207d80623c308935bd696d49"
+    }
+  },
+  "daemon": {
+    "linux_amd64": {
+      "builder": "quay.io/pypa/manylinux2014_x86_64@sha256:e41a4e96b1e908740d0664bcaba34455a81c7219f0c0b3e093abdc058a52f551",
+      "glibc": "2.17"
+    },
+    "linux_arm64": {
+      "builder": "quay.io/pypa/manylinux2014_aarch64@sha256:d89ab181c09f5a25372e3c4afa0e2d08e17f0a9feb5d94d94194b5fd9f5dcace",
+      "glibc": "2.17"
+    },
+    "duckdb_extensions": [
+      "icu",
+      "json",
+      "parquet",
+      "autocomplete"
+    ],
+    "locked": true
   },
   "images": {
     "builder": "mcr.microsoft.com/devcontainers/go:2.1.6-1.26-bookworm@sha256:1a3df7e2f24378acfb7c1048b7b018813112f280f011bad4aa9b02fff600481e",
