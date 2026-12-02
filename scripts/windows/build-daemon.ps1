@@ -19,7 +19,7 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $Lock = Get-Content (Join-Path $RepoRoot "versions.lock.json") -Raw | ConvertFrom-Json
 $ToolchainConfig = $Lock.daemon.windows_amd64
-if (-not $ToolchainConfig.url -or -not $ToolchainConfig.sha256_url) {
+if (-not $ToolchainConfig.url -or -not $ToolchainConfig.sha256) {
     throw "Windows GCC toolchain is not locked in versions.lock.json"
 }
 
@@ -32,12 +32,9 @@ if (-not $ToolchainRoot) {
     if (-not (Test-Path $Archive)) {
         Invoke-WebRequest -UseBasicParsing -Uri $ToolchainConfig.url -OutFile $Archive
     }
-    $ChecksumText = (Invoke-WebRequest -UseBasicParsing -Uri $ToolchainConfig.sha256_url).Content
-    $ChecksumMatch = [regex]::Match([string]$ChecksumText, "(?i)\b[0-9a-f]{64}\b")
-    if (-not $ChecksumMatch.Success) { throw "Could not parse the WinLibs SHA256 checksum" }
     $Actual = (Get-FileHash -Algorithm SHA256 $Archive).Hash.ToLowerInvariant()
-    if ($Actual -ne $ChecksumMatch.Value.ToLowerInvariant()) {
-        throw "WinLibs SHA256 mismatch: expected $($ChecksumMatch.Value) got $Actual"
+    if ($Actual -ne $ToolchainConfig.sha256.ToLowerInvariant()) {
+        throw "WinLibs SHA256 mismatch: expected $($ToolchainConfig.sha256) got $Actual"
     }
 
     $Compiler = Get-ChildItem -Path $ToolchainRoot -Recurse -Filter "gcc.exe" -File -ErrorAction SilentlyContinue |
