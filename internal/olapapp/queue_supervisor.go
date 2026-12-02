@@ -153,7 +153,7 @@ func (s *QueueSupervisor) Apply(ctx context.Context, requested QueueConfig) (Que
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
-		return s.statusLocked(), errors.New("zentao-daemon manager is stopping")
+		return s.statusLocked(), errors.New("daemon manager is stopping")
 	}
 	if s.active == config && s.healthyLocked() {
 		s.lastError = ""

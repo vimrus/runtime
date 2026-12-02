@@ -21,13 +21,13 @@ func DefaultManagerPaths(executable string) (ManagerPaths, error) {
 	if executable == "" {
 		current, err := os.Executable()
 		if err != nil {
-			return ManagerPaths{}, fmt.Errorf("resolve zentao-daemon executable: %w", err)
+			return ManagerPaths{}, fmt.Errorf("resolve daemon executable: %w", err)
 		}
 		executable = current
 	}
 	absolute, err := filepath.Abs(executable)
 	if err != nil {
-		return ManagerPaths{}, fmt.Errorf("resolve zentao-daemon executable path: %w", err)
+		return ManagerPaths{}, fmt.Errorf("resolve daemon executable path: %w", err)
 	}
 	digest := sha256.Sum256([]byte(absolute + "\x00" + managerIdentity()))
 	id := hex.EncodeToString(digest[:])[:16]
@@ -47,7 +47,7 @@ func ManagerPathsForControl(control string) ManagerPaths {
 func managerPathsForControl(control string) ManagerPaths {
 	digest := sha256.Sum256([]byte(control))
 	id := hex.EncodeToString(digest[:])[:16]
-	dir := filepath.Join(os.TempDir(), "zentao-daemon-"+managerIdentity(), id)
+	dir := filepath.Join(os.TempDir(), "daemon-"+managerIdentity(), id)
 	return ManagerPaths{
 		Control: control,
 		Lock:    filepath.Join(dir, "manager.lock"),
@@ -57,7 +57,7 @@ func managerPathsForControl(control string) ManagerPaths {
 
 func ensureManagerStateDir(paths ManagerPaths) error {
 	if err := os.MkdirAll(filepath.Dir(paths.Lock), 0o700); err != nil {
-		return fmt.Errorf("create zentao-daemon manager state directory: %w", err)
+		return fmt.Errorf("create daemon manager state directory: %w", err)
 	}
 	return nil
 }

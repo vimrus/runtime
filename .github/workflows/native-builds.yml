@@ -53,8 +53,8 @@ jobs:
       - name: Upload daemon compatibility binary
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: zentao-daemon-linux-${{ matrix.arch }}
-          path: dist/runtime-linux-${{ matrix.arch }}/bin/zentao-daemon
+          name: daemon-linux-${{ matrix.arch }}
+          path: dist/runtime-linux-${{ matrix.arch }}/bin/daemon
           if-no-files-found: error
           retention-days: 7
 

@@ -55,7 +55,7 @@ docker buildx build \
     "${repo_root}"
 
 ZENTAO_DAEMON_ARCH="${RUNTIME_ARCH}" \
-    "${repo_root}/scripts/build/zentao-daemon.sh" "${staging_dir}/bin/zentao-daemon"
+    "${repo_root}/scripts/build/zentao-daemon.sh" "${staging_dir}/bin/daemon"
 "${repo_root}/scripts/build/verify-artifact.sh" "${staging_dir}"
 
 # Replace only the Runtime-owned files. Everything else below the artifact
@@ -65,8 +65,8 @@ mkdir -p "${artifact_dir}"
 mkdir -p "${artifact_dir}/bin"
 rm -f "${artifact_dir:?}/bin/zentao"
 cp -a "${staging_dir}/bin/zentao" "${artifact_dir}/bin/zentao"
-rm -f "${artifact_dir:?}/bin/zentao-daemon"
-cp -a "${staging_dir}/bin/zentao-daemon" "${artifact_dir}/bin/zentao-daemon"
+rm -f "${artifact_dir:?}/bin/daemon"
+cp -a "${staging_dir}/bin/daemon" "${artifact_dir}/bin/daemon"
 rm -rf "${artifact_dir:?}/bin/php"
 cp -a "${staging_dir}/bin/php" "${artifact_dir}/bin/php"
 if [[ -d "${staging_dir}/lib" ]]; then

@@ -121,7 +121,7 @@ try {
     go build `
         -tags "duckdb duckdb_use_static_lib nobadger nomysql nopgx nowatcher nobrotli nomercure" `
         -ldflags "-s -w -X main.version=$daemonVersion -extldflags=-fuse-ld=lld" `
-        -o (Join-Path $Staging "bin\zentao-daemon.exe") `
+        -o (Join-Path $Staging "bin\daemon.exe") `
         .\cmd\zentao-daemon
 } finally {
     Pop-Location

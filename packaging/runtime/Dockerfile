@@ -231,7 +231,7 @@ RUN export CGO_CFLAGS="$(/opt/zentao/bin/php/bin/php-config --includes)" \
     && go build \
         -tags "duckdb nobadger nomysql nopgx nowatcher nobrotli nomercure" \
         -ldflags "-s -w -X main.version=${ZENTAO_DAEMON_VERSION}" \
-        -o /opt/zentao/bin/zentao-daemon \
+        -o /opt/zentao/bin/daemon \
         ./cmd/zentao-daemon
 
 RUN bash /build/bundle-runtime-libs.sh /opt/zentao

@@ -2,7 +2,7 @@
 
 ## 1. 定位
 
-`zentao-daemon` 是 Web 请求之外的本机常驻服务。它统一管理不需要跟随
+`daemon` 是 Web 请求之外的本机常驻服务。它统一管理不需要跟随
 HTTP 请求生命周期运行的后台能力：
 
 - OLAP Parquet 发布与受控 DuckDB 查询；
@@ -10,15 +10,15 @@ HTTP 请求生命周期运行的后台能力：
 - 本机服务状态、日志、健康检查和生命周期。
 
 `zentao-runtime` 仍是包含 Caddy、FrankenPHP、PHP、队列和 OLAP 的一体化
-运行环境。`zentao-daemon` 面向 PHP-FPM/Apache 等经典部署，替代 RoadRunner
+运行环境。`daemon` 面向 PHP-FPM/Apache 等经典部署，替代 RoadRunner
 承担 Web 之外的常驻进程管理职责。已有 RoadRunner 定时任务部署在兼容期内继续
 可用，但标记为 deprecated。
 
 ## 2. 进程模型
 
 ```text
-zentao-daemon manager
-  ├── zentao-daemon olap serve
+daemon manager
+  ├── daemon olap serve
   ├── PHP cron scheduler × 1
   └── PHP cron consumer × N
 ```
@@ -41,13 +41,13 @@ Runtime 仍以更高优先级接管 daemon。
 ## 3. 命令
 
 ```text
-zentao-daemon ensure
-zentao-daemon status
-zentao-daemon restart-queue
-zentao-daemon stop
-zentao-daemon olap serve
-zentao-daemon olap cleanup
-zentao-daemon manager
+daemon ensure
+daemon status
+daemon restart-queue
+daemon stop
+daemon olap serve
+daemon olap cleanup
+daemon manager
 ```
 
 `manager`、`olap serve` 等内部命令主要供 PHP 和运维脚本调用。普通用户只需要
@@ -55,8 +55,8 @@ zentao-daemon manager
 
 ## 4. 命名边界
 
-- `zentao-daemon`：顶层后台守护进程；
-- `zentao-daemon manager`：本机服务管理器；
+- `daemon`：顶层后台守护进程；
+- `daemon manager`：本机服务管理器；
 - `olap serve`：OLAP 数据面子服务；
 - `cron-runner`：当前持久队列的 PHP 执行进程；
 - `FrankenPHP worker`：PHP Web 请求工作线程。

@@ -68,7 +68,7 @@ func (m *Manager) HandleControl(ctx context.Context, request control.Request) co
 	case "apply":
 		var payload applyPayload
 		if err := json.Unmarshal(request.Payload, &payload); err != nil {
-			return control.Failure("invalid_request", "invalid zentao-daemon apply payload")
+			return control.Failure("invalid_request", "invalid daemon apply payload")
 		}
 		status, err := m.supervisor.Apply(ctx, ServiceConfig{Port: payload.Port, DataRoot: payload.DataRoot, Queue: payload.Queue}, payload.Generation)
 		if err != nil {
@@ -91,7 +91,7 @@ func (m *Manager) HandleControl(ctx context.Context, request control.Request) co
 		})
 		return control.Success(status)
 	default:
-		return control.Failure("unknown_operation", "unsupported zentao-daemon manager operation")
+		return control.Failure("unknown_operation", "unsupported daemon manager operation")
 	}
 }
 
@@ -122,10 +122,10 @@ func RunManager(ctx context.Context, executable string, paths ManagerPaths, outp
 	lock := flock.New(paths.Lock)
 	locked, err := lock.TryLock()
 	if err != nil {
-		return fmt.Errorf("acquire zentao-daemon manager lock: %w", err)
+		return fmt.Errorf("acquire daemon manager lock: %w", err)
 	}
 	if !locked {
-		return errors.New("a zentao-daemon manager is already running for this installation")
+		return errors.New("a daemon manager is already running for this installation")
 	}
 	defer lock.Unlock()
 
@@ -138,7 +138,7 @@ func RunManager(ctx context.Context, executable string, paths ManagerPaths, outp
 	}
 	defer server.Close()
 
-	logger.Info("zentao-daemon manager started", "control", paths.Control, "pid", os.Getpid())
+	logger.Info("daemon manager started", "control", paths.Control, "pid", os.Getpid())
 	select {
 	case <-ctx.Done():
 	case <-manager.Done():
@@ -147,6 +147,6 @@ func RunManager(ctx context.Context, executable string, paths ManagerPaths, outp
 	stopCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	stopErr := supervisor.Stop(stopCtx)
-	logger.Info("zentao-daemon manager stopped", "error", stopErr)
+	logger.Info("daemon manager stopped", "error", stopErr)
 	return stopErr
 }

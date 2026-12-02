@@ -35,7 +35,7 @@ is_system_core() {
 }
 
 queue_file "${root}/bin/zentao"
-queue_file "${root}/bin/zentao-daemon"
+queue_file "${root}/bin/daemon"
 queue_file "${root}/bin/php/bin/php"
 queue_file "${root}/bin/php/lib/libphp.so"
 for loader in "${root}/bin/php/lib/ioncube"/*.so; do

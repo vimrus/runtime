@@ -572,7 +572,7 @@ Runtime 需要包含：
 
 DuckDB 优先静态链接到 `zentao-runtime`；若目标平台或官方 Binding 必须动态链接，则对应 DuckDB/C++ Runtime 必须进入明确的依赖允许列表和 staging。两种方式都必须在 manifest 中记录，不能在运行时下载 DuckDB 或 Parquet Extension。
 
-`zentao-daemon` 使用独立兼容构建，不复用 Runtime Host 的 Debian bookworm
+`daemon` 使用独立兼容构建，不复用 Runtime Host 的 Debian bookworm
 工具链：Linux amd64 和 arm64 都以 glibc 2.17 为最低基线，在固定 digest 的
 manylinux2014 镜像中从锁定源码生成 DuckDB 静态 bundle，并静态链接
 `libstdc++` 与 `libgcc`。arm64 的达梦客户端仍需 glibc 2.17，同时保持其

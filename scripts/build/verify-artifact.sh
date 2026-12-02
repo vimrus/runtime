@@ -10,7 +10,7 @@ fi
 readonly artifact_root="$1"
 readonly repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly runtime_bin="${artifact_root}/bin/zentao"
-readonly daemon_bin="${artifact_root}/bin/zentao-daemon"
+readonly daemon_bin="${artifact_root}/bin/daemon"
 readonly php_bin="${artifact_root}/bin/php/bin/php"
 readonly libphp="${artifact_root}/bin/php/lib/libphp.so"
 readonly loader="${artifact_root}/bin/php/lib/ioncube/ioncube_loader_lin_8.4_ts.so"

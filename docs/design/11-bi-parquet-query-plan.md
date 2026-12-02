@@ -903,7 +903,7 @@ Runtime 只负责接收发布和执行查询，不主动调度应用同步。表
   保留当前 generation 与水位，通过表配置选择 snapshot 或全 bucket rewrite。
 - Runtime 实现 Manifest、带 checksum 的原子 Parquet 发布、空 bucket
   Parquet、应用级 Token、发布/查询 Bridge 和 deep health。
-- 独立 `zentao-daemon manager` 使用固定本机控制入口管理 `olap serve` 子进程；PHP 在保存
+- 独立 `daemon manager` 使用固定本机控制入口管理 `olap serve` 子进程；PHP 在保存
   配置和同步前读取数据库并执行 `olap ensure`，manager 负责端口/目录切换、
   健康检查、失败回滚和子进程异常重启。
 - 同步来源改为运行时动态目录：内置表通过数据库元数据发现，包含和工作流

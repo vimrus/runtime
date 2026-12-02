@@ -38,7 +38,7 @@ func EnsureManager(ctx context.Context, executable string, paths ManagerPaths) e
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
-	return errors.New("zentao-daemon manager did not start")
+	return errors.New("daemon manager did not start")
 }
 
 // ApplyServiceConfig asks the local manager to make the desired sidecar
@@ -57,13 +57,13 @@ func ApplyServiceConfig(ctx context.Context, executable string, paths ManagerPat
 	}
 	if !response.OK {
 		if response.Error == nil {
-			return ManagerStatus{}, errors.New("zentao-daemon manager apply failed")
+			return ManagerStatus{}, errors.New("daemon manager apply failed")
 		}
 		return ManagerStatus{}, fmt.Errorf("%s: %s", response.Error.Code, response.Error.Message)
 	}
 	var status ManagerStatus
 	if err := json.Unmarshal(response.Result, &status); err != nil {
-		return ManagerStatus{}, fmt.Errorf("decode zentao-daemon manager status: %w", err)
+		return ManagerStatus{}, fmt.Errorf("decode daemon manager status: %w", err)
 	}
 	return status, nil
 }
@@ -76,13 +76,13 @@ func GetManagerStatus(ctx context.Context, paths ManagerPaths) (ManagerStatus, e
 	}
 	if !response.OK {
 		if response.Error == nil {
-			return ManagerStatus{}, errors.New("zentao-daemon manager status failed")
+			return ManagerStatus{}, errors.New("daemon manager status failed")
 		}
 		return ManagerStatus{}, fmt.Errorf("%s: %s", response.Error.Code, response.Error.Message)
 	}
 	var status ManagerStatus
 	if err := json.Unmarshal(response.Result, &status); err != nil {
-		return ManagerStatus{}, fmt.Errorf("decode zentao-daemon manager status: %w", err)
+		return ManagerStatus{}, fmt.Errorf("decode daemon manager status: %w", err)
 	}
 	return status, nil
 }
@@ -96,13 +96,13 @@ func RestartQueue(ctx context.Context, paths ManagerPaths) (ManagerStatus, error
 	}
 	if !response.OK {
 		if response.Error == nil {
-			return ManagerStatus{}, errors.New("zentao-daemon queue restart failed")
+			return ManagerStatus{}, errors.New("daemon queue restart failed")
 		}
 		return ManagerStatus{}, fmt.Errorf("%s: %s", response.Error.Code, response.Error.Message)
 	}
 	var status ManagerStatus
 	if err := json.Unmarshal(response.Result, &status); err != nil {
-		return ManagerStatus{}, fmt.Errorf("decode zentao-daemon manager status: %w", err)
+		return ManagerStatus{}, fmt.Errorf("decode daemon manager status: %w", err)
 	}
 	return status, nil
 }
@@ -115,13 +115,13 @@ func StopManager(ctx context.Context, paths ManagerPaths) (ManagerStatus, error)
 	}
 	if !response.OK {
 		if response.Error == nil {
-			return ManagerStatus{}, errors.New("zentao-daemon manager shutdown failed")
+			return ManagerStatus{}, errors.New("daemon manager shutdown failed")
 		}
 		return ManagerStatus{}, fmt.Errorf("%s: %s", response.Error.Code, response.Error.Message)
 	}
 	var status ManagerStatus
 	if err := json.Unmarshal(response.Result, &status); err != nil {
-		return ManagerStatus{}, fmt.Errorf("decode zentao-daemon manager status: %w", err)
+		return ManagerStatus{}, fmt.Errorf("decode daemon manager status: %w", err)
 	}
 	return status, nil
 }

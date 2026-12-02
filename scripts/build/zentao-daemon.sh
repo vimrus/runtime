@@ -10,7 +10,7 @@ readonly CACHE_ROOT="${ZENTAO_DAEMON_CACHE:-${ROOT}/.cache/zentao-daemon}"
 readonly BUILD_JOBS="${ZENTAO_DAEMON_BUILD_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf '2')}"
 
 die() {
-    echo "zentao-daemon build: $*" >&2
+    echo "daemon build: $*" >&2
     exit 1
 }
 
@@ -31,7 +31,7 @@ case "${target_arch}" in
 esac
 
 if [[ "${target_arch}" != "${native_arch}" ]]; then
-    echo "zentao-daemon build: cross-architecture build requested; Docker must provide linux/${target_arch} emulation" >&2
+    echo "daemon build: cross-architecture build requested; Docker must provide linux/${target_arch} emulation" >&2
 fi
 
 lock_value() {
@@ -114,7 +114,7 @@ if [[ ! -s "${duckdb_bundle}" ]]; then
         --platform "linux/${target_arch}" \
         --user "$(id -u):$(id -g)" \
         --entrypoint /bin/bash \
-        -e HOME=/tmp/zentao-daemon-home \
+        -e HOME=/tmp/daemon-home \
         -e CMAKE_BUILD_PARALLEL_LEVEL="${BUILD_JOBS}" \
         -e DUCKDB_VERSION="${duckdb_version}" \
         -e DUCKDB_EXTENSIONS="${duckdb_extensions}" \
@@ -132,7 +132,7 @@ docker run --rm \
     --platform "linux/${target_arch}" \
     --user "$(id -u):$(id -g)" \
     --entrypoint /bin/bash \
-    -e HOME=/tmp/zentao-daemon-home \
+    -e HOME=/tmp/daemon-home \
     -e GOPROXY="${GOPROXY:-https://proxy.golang.org,direct}" \
     -v "${ROOT}:/src:ro" \
     -v "${go_archive}:/downloads/go.tar.gz:ro" \

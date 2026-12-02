@@ -31,7 +31,7 @@ export GOROOT="${toolchain_root}/go"
 export PATH="${GOROOT}/bin:${PATH}"
 export GOTOOLCHAIN=local
 export GOENV=off
-export HOME="${HOME:-/tmp/zentao-daemon-home}"
+export HOME="${HOME:-/tmp/daemon-home}"
 mkdir -p "${HOME}"
 
 actual_go_version="$("${GOROOT}/bin/go" version | awk '{print $3}')"

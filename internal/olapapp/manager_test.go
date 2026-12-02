@@ -48,11 +48,11 @@ func (f *fakeServiceSupervisor) Stop(context.Context) error {
 }
 
 func TestDefaultManagerPathsAreStablePerExecutableAndUser(t *testing.T) {
-	first, err := DefaultManagerPaths("/opt/zentao/bin/zentao-daemon")
+	first, err := DefaultManagerPaths("/opt/zentao/bin/daemon")
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := DefaultManagerPaths("/opt/zentao/bin/zentao-daemon")
+	second, err := DefaultManagerPaths("/opt/zentao/bin/daemon")
 	if err != nil {
 		t.Fatal(err)
 	}

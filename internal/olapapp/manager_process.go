@@ -21,7 +21,7 @@ func StartManagerDetached(executable string, paths ManagerPaths) error {
 	}
 	logFile, err := os.OpenFile(paths.Log, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
-		return fmt.Errorf("open zentao-daemon manager log: %w", err)
+		return fmt.Errorf("open daemon manager log: %w", err)
 	}
 	defer logFile.Close()
 
@@ -31,7 +31,7 @@ func StartManagerDetached(executable string, paths ManagerPaths) error {
 	command.Stderr = logFile
 	configureDetachedManager(command)
 	if err := command.Start(); err != nil {
-		return fmt.Errorf("start zentao-daemon manager: %w", err)
+		return fmt.Errorf("start daemon manager: %w", err)
 	}
 	return command.Process.Release()
 }

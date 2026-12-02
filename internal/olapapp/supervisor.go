@@ -89,7 +89,7 @@ func NewChildSupervisor(executable string, output io.Writer) *ChildSupervisor {
 
 func (s *ChildSupervisor) serveCommand(config ServiceConfig) (*exec.Cmd, error) {
 	if s.executable == "" {
-		return nil, errors.New("zentao-daemon executable is required")
+		return nil, errors.New("daemon executable is required")
 	}
 	command := exec.Command(
 		s.executable,
@@ -115,7 +115,7 @@ func (s *ChildSupervisor) Apply(ctx context.Context, requested ServiceConfig, ge
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
-		return s.statusLocked(ctx), errors.New("zentao-daemon manager is stopping")
+		return s.statusLocked(ctx), errors.New("daemon manager is stopping")
 	}
 
 	if s.active == config && s.current != nil {
@@ -181,7 +181,7 @@ func (s *ChildSupervisor) RestartQueue(ctx context.Context) (ServiceStatus, erro
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
-		return s.statusLocked(ctx), errors.New("zentao-daemon manager is stopping")
+		return s.statusLocked(ctx), errors.New("daemon manager is stopping")
 	}
 	if !s.active.Queue.Enabled {
 		return s.statusLocked(ctx), errors.New("durable queue is disabled")

@@ -1,6 +1,6 @@
 # 禅道后台守护进程
 
-`zentao-daemon` 是面向 PHP-FPM/Apache 等经典部署的 Web 外常驻服务：
+`daemon` 是面向 PHP-FPM/Apache 等经典部署的 Web 外常驻服务：
 
 - 管理 OLAP Parquet 发布与 DuckDB 查询；
 - 管理持久队列的 PHP scheduler/consumer runner；
@@ -12,8 +12,8 @@ PHP 和现有数据库适配层负责。
 ## 进程模型
 
 ```text
-zentao-daemon manager
-  ├── zentao-daemon olap serve
+daemon manager
+  ├── daemon olap serve
   │     -> HTTP/DuckDB query goroutines
   │     -> Parquet cleanup goroutine
   ├── PHP cron-runner --roles=scheduler × 1
@@ -28,14 +28,14 @@ OLAP 和队列 runner 使用独立子进程，Manager 负责启动、替换、�
 ## 命令
 
 ```text
-zentao-daemon ensure
-zentao-daemon status
-zentao-daemon restart-queue
-zentao-daemon stop
-zentao-daemon olap serve
-zentao-daemon olap status
-zentao-daemon olap cleanup
-zentao-daemon manager
+daemon ensure
+daemon status
+daemon restart-queue
+daemon stop
+daemon olap serve
+daemon olap status
+daemon olap cleanup
+daemon manager
 ```
 
 典型部署只需要 PHP 调用 `ensure`。`manager`、`olap serve` 等内部命令由 Manager
@@ -44,7 +44,7 @@ zentao-daemon manager
 ## Ensure
 
 ```bash
-bin/zentao-daemon ensure \
+bin/daemon ensure \
   --port 8049 \
   --data-root /var/lib/zentao-olap \
   --queue-enabled=true \
@@ -61,7 +61,7 @@ port=8049
 queue-enabled=true
 queue-workers=4
 queue-sleep=5
-app-root=<zentao-daemon 所在目录的上级>
+app-root=<daemon 所在目录的上级>
 php-binary=$ZENTAO_PHP_CLI 或 PATH 中的 php
 ```
 
@@ -79,8 +79,8 @@ Manager 的本机控制入口固定，不随 OLAP 端口或数据目录变化：
 - Windows：按安装二进制定位的 Named Pipe。
 
 ```bash
-zentao-daemon status
-zentao-daemon stop
+daemon status
+daemon stop
 ```
 
 `status` 同时返回 OLAP 子进程和队列 runner 组的 PID、健康状态、启动时间及重启次数。
@@ -93,7 +93,7 @@ ZenTao cron
   -> PHP DAO reads the business database
   -> PHP writes 2000-row JSON chunks
   -> POST /v1/publish
-  -> zentao-daemon olap serve converts staging to Parquet
+  -> daemon olap serve converts staging to Parquet
 
 ZenTao BI
   -> POST /v1/query
@@ -125,7 +125,7 @@ php bin/php/cron-runner.php --roles=consumer --sleep=5
 Manager 只负责进程生命周期，不直连业务数据库，也不执行业务 Handler。
 
 已有 RoadRunner 定时任务部署仍可通过 `roadrunner/.rr.yaml` 使用同一持久队列，
-但已标记为 deprecated。没有 `zentao-daemon` 和 RoadRunner 时，仍可使用
+但已标记为 deprecated。没有 `daemon` 和 RoadRunner 时，仍可使用
 `cron/ajaxExec` 的 Web fallback。
 
 ## 构建
@@ -153,8 +153,8 @@ scripts/build/zentao-daemon.sh
 `.cache/zentao-daemon/`。集成到 Runtime 安装目录时仍使用：
 
 ```text
-<zentao>/bin/zentao-daemon
-<zentao>/bin/zentao-daemon.exe
+<zentao>/bin/daemon
+<zentao>/bin/daemon.exe
 ```
 
 独立的三平台 daemon 发行包通过 GitHub Actions 生成。Actions 制品名为
@@ -168,8 +168,8 @@ SHA256SUMS
 README.md
 ```
 
-独立发行包中的可执行文件名是 `daemon` 或 `daemon.exe`；Go 源码入口和
-Runtime 集成目录中的兼容名称仍为 `zentao-daemon`。
+独立发行包、Go 可执行文件名和 Runtime 集成目录统一使用 `daemon` 或
+`daemon.exe`。
 
 构建结束会在兼容镜像内执行 `daemon version`，并拒绝超过目标 glibc
 基线或仍动态依赖 `libstdc++`/`libgcc_s` 的产物。

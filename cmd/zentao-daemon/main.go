@@ -25,7 +25,7 @@ const defaultPort = 8049
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "zentao-daemon:", err)
+		fmt.Fprintln(os.Stderr, "daemon:", err)
 		os.Exit(1)
 	}
 }
@@ -61,14 +61,14 @@ func run(args []string) error {
 
 func printUsage() {
 	fmt.Fprintln(os.Stdout, `Usage:
-  zentao-daemon ensure [options]   start or update OLAP and queue services
-  zentao-daemon status             show the local manager status
-  zentao-daemon restart-queue      restart the scheduler and consumers
-  zentao-daemon stop               stop all managed services
-  zentao-daemon olap serve         run the internal OLAP service
-  zentao-daemon olap status        show persisted OLAP runtime state
-  zentao-daemon olap cleanup       clean unreferenced OLAP data
-  zentao-daemon version            print the program version`)
+  daemon ensure [options]   start or update OLAP and queue services
+  daemon status             show the local manager status
+  daemon restart-queue      restart the scheduler and consumers
+  daemon stop               stop all managed services
+  daemon olap serve         run the internal OLAP service
+  daemon olap status        show persisted OLAP runtime state
+  daemon olap cleanup       clean unreferenced OLAP data
+  daemon version            print the program version`)
 }
 
 func olapCommand(args []string) error {
@@ -88,7 +88,7 @@ func olapCommand(args []string) error {
 }
 
 func managerCommand(args []string) error {
-	flags := flag.NewFlagSet("zentao-daemon manager", flag.ContinueOnError)
+	flags := flag.NewFlagSet("daemon manager", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
 	controlPath := flags.String("control", "", "private manager control endpoint")
 	logFile := flags.String("log-file", "", "manager log file")
@@ -158,7 +158,7 @@ func parseEnsureArgs(args []string, executable string) (ensureOptions, error) {
 	if err != nil {
 		return ensureOptions{}, err
 	}
-	flags := flag.NewFlagSet("zentao-daemon ensure", flag.ContinueOnError)
+	flags := flag.NewFlagSet("daemon ensure", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
 	controlPath := flags.String("control", "", "private manager control endpoint")
 	port := flags.Int("port", defaultPort, "sidecar loopback port")
@@ -221,7 +221,7 @@ func defaultPHPBinary() string {
 }
 
 func managerStatusCommand(args []string) error {
-	flags := flag.NewFlagSet("zentao-daemon status", flag.ContinueOnError)
+	flags := flag.NewFlagSet("daemon status", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
 	controlPath := flags.String("control", "", "private manager control endpoint")
 	if err := flags.Parse(args); err != nil {
@@ -245,7 +245,7 @@ func managerStatusCommand(args []string) error {
 }
 
 func managerRestartQueueCommand(args []string) error {
-	flags := flag.NewFlagSet("zentao-daemon restart-queue", flag.ContinueOnError)
+	flags := flag.NewFlagSet("daemon restart-queue", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
 	controlPath := flags.String("control", "", "private manager control endpoint")
 	if err := flags.Parse(args); err != nil {
@@ -269,7 +269,7 @@ func managerRestartQueueCommand(args []string) error {
 }
 
 func managerStopCommand(args []string) error {
-	flags := flag.NewFlagSet("zentao-daemon stop", flag.ContinueOnError)
+	flags := flag.NewFlagSet("daemon stop", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
 	controlPath := flags.String("control", "", "private manager control endpoint")
 	if err := flags.Parse(args); err != nil {
@@ -351,7 +351,7 @@ func loadDependencies(port int, dataRoot string) (*dependencies, error) {
 }
 
 func parseServeArgs(args []string) (int, string, error) {
-	flags := flag.NewFlagSet("zentao-daemon olap serve", flag.ContinueOnError)
+	flags := flag.NewFlagSet("daemon olap serve", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
 	port := flags.Int("port", 0, "loopback HTTP port")
 	dataRoot := flags.String("data-root", "", "OLAP dataset, staging, and token root")
@@ -365,7 +365,7 @@ func parseServeArgs(args []string) (int, string, error) {
 }
 
 func parseCleanupArgs(args []string) (string, error) {
-	flags := flag.NewFlagSet("zentao-daemon olap cleanup", flag.ContinueOnError)
+	flags := flag.NewFlagSet("daemon olap cleanup", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
 	dataRoot := flags.String("data-root", "", "OLAP dataset, staging, and token root")
 	if err := flags.Parse(args); err != nil {
@@ -378,7 +378,7 @@ func parseCleanupArgs(args []string) (string, error) {
 }
 
 func parseStatusArgs(args []string) (string, error) {
-	flags := flag.NewFlagSet("zentao-daemon olap status", flag.ContinueOnError)
+	flags := flag.NewFlagSet("daemon olap status", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
 	dataRoot := flags.String("data-root", "", "OLAP dataset, staging, and token root")
 	jsonOutput := flags.Bool("json", false, "write JSON output")
