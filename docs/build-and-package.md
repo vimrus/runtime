@@ -83,6 +83,13 @@ Linux 继续使用 glibc 2.17 兼容构建。Windows 使用与 DuckDB 静态库 
 匹配的 WinLibs GCC 14.2 UCRT POSIX-SEH 工具链，并在 Windows Runner 上执行
 `daemon.exe version`。三个 zip 内均只包含一个可执行文件。
 
+发布自动化：
+
+- `runtime/v*` tag 会调用同一套三平台构建，并把 `daemon/` 目录加入 Runtime
+  GitHub Release。
+- `daemon/v*` tag 会单独创建或更新 daemon GitHub Release。
+- PR 和 `daemon-compat/**` 分支构建只上传 Actions 制品，不创建 Release。
+
 本地组装已经构建好的三平台二进制：
 
 ```bash

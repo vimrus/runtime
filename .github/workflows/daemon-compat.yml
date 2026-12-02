@@ -1,7 +1,20 @@
 name: Daemon distribution
 
 on:
+  workflow_call:
+    inputs:
+      daemon_version:
+        description: "Version embedded in the daemon binaries"
+        required: false
+        default: ""
+        type: string
   workflow_dispatch:
+    inputs:
+      daemon_version:
+        description: "Optional version embedded in the daemon binaries"
+        required: false
+        default: ""
+        type: string
   pull_request:
     paths:
       - ".github/workflows/daemon-compat.yml"
@@ -20,6 +33,8 @@ on:
   push:
     branches:
       - "daemon-compat/**"
+    tags:
+      - "daemon/v*"
 
 permissions:
   contents: read
@@ -37,7 +52,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     env:
-      ZENTAO_DAEMON_VERSION: compatibility-${{ github.run_number }}
+      ZENTAO_DAEMON_VERSION: ${{ inputs.daemon_version != '' && inputs.daemon_version || format('compatibility-{0}', github.run_number) }}
 
     steps:
       - name: Check out source
@@ -78,7 +93,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 90
     env:
-      ZENTAO_DAEMON_VERSION: compatibility-${{ github.run_number }}
+      ZENTAO_DAEMON_VERSION: ${{ inputs.daemon_version != '' && inputs.daemon_version || format('compatibility-{0}', github.run_number) }}
     steps:
       - name: Check out source
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -114,7 +129,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      ZENTAO_DAEMON_VERSION: compatibility-${{ github.run_number }}
+      ZENTAO_DAEMON_VERSION: ${{ inputs.daemon_version != '' && inputs.daemon_version || format('compatibility-{0}', github.run_number) }}
     steps:
       - name: Check out source
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -140,3 +155,28 @@ jobs:
           path: dist/upload/*
           if-no-files-found: error
           retention-days: 30
+
+  release-dist:
+    needs: package-dist
+    if: startsWith(github.ref, 'refs/tags/daemon/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download dist
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.7.0
+        with:
+          name: dist
+          path: dist
+
+      - name: Verify dist
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.2.2
+        with:
+          draft: true
+          files: dist/*
+          generate_release_notes: true

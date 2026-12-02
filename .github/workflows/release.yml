@@ -117,8 +117,16 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  build-daemon-dist:
+    needs: prepare
+    permissions:
+      contents: read
+    uses: ./.github/workflows/daemon-compat.yml
+    with:
+      daemon_version: ${{ inputs.version || github.ref_name }}
+
   release:
-    needs: [build-linux, build-windows]
+    needs: [build-linux, build-windows, build-daemon-dist]
     runs-on: ubuntu-24.04
     environment: runtime-release
     permissions:
@@ -146,6 +154,11 @@ jobs:
           done < <(find artifacts -name '*.tar.zst' -print0)
           if [[ -d artifacts/zentao-runtime-windows-x64 ]]; then
             cp -r artifacts/zentao-runtime-windows-x64 release/
+          fi
+          if [[ -d artifacts/dist ]]; then
+            mkdir -p release/daemon
+            cp artifacts/dist/* release/daemon/
+            (cd release/daemon && sha256sum -c SHA256SUMS)
           fi
           find release -type f | sort > release/FILELIST.txt
 
