@@ -44,7 +44,6 @@ $env:GOAMD64 = "v1"
 $env:GOTOOLCHAIN = "local"
 $env:GOFLAGS = "-mod=readonly"
 $env:CGO_CPPFLAGS = "-DDUCKDB_STATIC_BUILD"
-$env:CGO_LDFLAGS = "-static -static-libgcc -static-libstdc++"
 
 $Version = if ($env:ZENTAO_DAEMON_VERSION) { $env:ZENTAO_DAEMON_VERSION } else { "1.0.0" }
 $OutputPath = if ([System.IO.Path]::IsPathRooted($Output)) { $Output } else { Join-Path $RepoRoot $Output }
@@ -55,9 +54,38 @@ try {
     & go mod download
     if ($LASTEXITCODE -ne 0) { throw "go mod download failed" }
 
+    $WindowsBindings = (& go list -f "{{.Dir}}" github.com/duckdb/duckdb-go-bindings/lib/windows-amd64 | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or -not $WindowsBindings) {
+        throw "Windows DuckDB static bindings were not found"
+    }
+    $DuckDBLibraries = @(
+        "-lduckdb_static",
+        "-lduckdb_generated_extension_loader",
+        "-lautocomplete_extension",
+        "-lcore_functions_extension",
+        "-licu_extension",
+        "-ljson_extension",
+        "-lparquet_extension",
+        "-ltpcds_extension",
+        "-ltpch_extension",
+        "-lduckdb_fastpforlib",
+        "-lduckdb_fmt",
+        "-lduckdb_fsst",
+        "-lduckdb_hyperloglog",
+        "-lduckdb_mbedtls",
+        "-lduckdb_miniz",
+        "-lduckdb_pg_query",
+        "-lduckdb_re2",
+        "-lduckdb_skiplistlib",
+        "-lduckdb_utf8proc",
+        "-lduckdb_yyjson",
+        "-lduckdb_zstd"
+    ) -join " "
+    $env:CGO_LDFLAGS = "-L$WindowsBindings -Wl,--start-group $DuckDBLibraries -lstdc++ -lwinpthread -lmingwex -lmingw32 -Wl,--end-group -lws2_32 -lwsock32 -lrstrtmgr -lbcrypt -static -static-libgcc -static-libstdc++"
+
     & go build `
         -buildvcs=false `
-        -tags "duckdb" `
+        -tags "duckdb duckdb_use_static_lib" `
         -trimpath `
         -ldflags "-s -w -X main.version=$Version" `
         -o $OutputPath `
