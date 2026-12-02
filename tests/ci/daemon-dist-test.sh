@@ -3,9 +3,10 @@ set -Eeuo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 fixture="$(mktemp -d "${TMPDIR:-/tmp}/daemon-dist-input.XXXXXX")"
-output="$(mktemp -d "${TMPDIR:-/tmp}/daemon-dist-output.XXXXXX")"
+output_parent="$(mktemp -d "${TMPDIR:-/tmp}/daemon-dist-output.XXXXXX")"
+output="${output_parent}/dist"
 cleanup() {
-    rm -rf -- "${fixture}" "${output}"
+    rm -rf -- "${fixture}" "${output_parent}"
 }
 trap cleanup EXIT
 
@@ -15,7 +16,7 @@ printf 'linux-arm64\n' > "${fixture}/linux-arm64/daemon"
 printf 'windows-amd64\n' > "${fixture}/windows-amd64/daemon.exe"
 chmod 0755 "${fixture}/linux-amd64/daemon" "${fixture}/linux-arm64/daemon"
 
-ZENTAO_DAEMON_VERSION=test "${repo_root}/scripts/build/package-daemon-dist.sh" "${fixture}" "${output}"
+(cd "${output_parent}" && ZENTAO_DAEMON_VERSION=test "${repo_root}/scripts/build/package-daemon-dist.sh" "${fixture}" dist)
 
 test -f "${output}/linux-amd64.zip"
 test -f "${output}/linux-arm64.zip"

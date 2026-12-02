@@ -6,8 +6,8 @@ if [[ $# -ne 2 ]]; then
     exit 2
 fi
 
-readonly artifact_root="$1"
-readonly output_dir="$2"
+artifact_root="$1"
+output_dir="$2"
 readonly version="${ZENTAO_DAEMON_VERSION:-1.0.0}"
 
 for required in zip unzip sha256sum; do
@@ -17,7 +17,10 @@ for required in zip unzip sha256sum; do
     }
 done
 
+artifact_root="$(cd "${artifact_root}" && pwd)"
 mkdir -p "${output_dir}"
+output_dir="$(cd "${output_dir}" && pwd)"
+readonly artifact_root output_dir
 rm -f \
     "${output_dir}/linux-amd64.zip" \
     "${output_dir}/linux-arm64.zip" \
