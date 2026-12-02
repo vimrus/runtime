@@ -1,13 +1,14 @@
 <#
 .SYNOPSIS
-Builds the standalone Windows amd64 ZenTao daemon with the MSYS2 UCRT64 GCC
-toolchain and the locked DuckDB Windows static libraries.
+Builds the standalone Windows amd64 ZenTao daemon with the locked WinLibs
+GCC 14.2 UCRT toolchain and the locked DuckDB Windows static libraries.
 
 .PARAMETER Output
 Destination path for daemon.exe.
 
 .PARAMETER ToolchainRoot
-Directory containing the MSYS2 UCRT64 gcc/g++ toolchain.
+Optional directory containing the GCC toolchain. When omitted, the locked
+WinLibs toolchain is downloaded and verified.
 #>
 param(
     [string]$Output = "dist/daemon-windows-amd64/daemon.exe",
@@ -16,17 +17,42 @@ param(
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
-if (-not $ToolchainRoot) {
-    if ($env:MSYS2_LOCATION) {
-        $ToolchainRoot = Join-Path $env:MSYS2_LOCATION "ucrt64\bin"
-    } else {
-        $ToolchainRoot = "C:\msys64\ucrt64\bin"
-    }
-}
-if (-not (Test-Path $ToolchainRoot)) {
-    throw "MSYS2 UCRT64 toolchain directory not found: $ToolchainRoot"
+$Lock = Get-Content (Join-Path $RepoRoot "versions.lock.json") -Raw | ConvertFrom-Json
+$ToolchainConfig = $Lock.daemon.windows_amd64
+if (-not $ToolchainConfig.url -or -not $ToolchainConfig.sha256_url) {
+    throw "Windows GCC toolchain is not locked in versions.lock.json"
 }
 
+if (-not $ToolchainRoot) {
+    $CacheRoot = Join-Path $RepoRoot ".cache\daemon-windows"
+    $Archive = Join-Path $CacheRoot "$($ToolchainConfig.toolchain).zip"
+    $ToolchainRoot = Join-Path $CacheRoot $ToolchainConfig.toolchain
+    New-Item -ItemType Directory -Force -Path $CacheRoot | Out-Null
+
+    if (-not (Test-Path $Archive)) {
+        Invoke-WebRequest -UseBasicParsing -Uri $ToolchainConfig.url -OutFile $Archive
+    }
+    $ChecksumText = (Invoke-WebRequest -UseBasicParsing -Uri $ToolchainConfig.sha256_url).Content
+    $ChecksumMatch = [regex]::Match([string]$ChecksumText, "(?i)\b[0-9a-f]{64}\b")
+    if (-not $ChecksumMatch.Success) { throw "Could not parse the WinLibs SHA256 checksum" }
+    $Actual = (Get-FileHash -Algorithm SHA256 $Archive).Hash.ToLowerInvariant()
+    if ($Actual -ne $ChecksumMatch.Value.ToLowerInvariant()) {
+        throw "WinLibs SHA256 mismatch: expected $($ChecksumMatch.Value) got $Actual"
+    }
+
+    $Compiler = Get-ChildItem -Path $ToolchainRoot -Recurse -Filter "gcc.exe" -File -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if (-not $Compiler) {
+        New-Item -ItemType Directory -Force -Path $ToolchainRoot | Out-Null
+        Expand-Archive -Path $Archive -DestinationPath $ToolchainRoot -Force
+        $Compiler = Get-ChildItem -Path $ToolchainRoot -Recurse -Filter "gcc.exe" -File |
+            Select-Object -First 1
+    }
+    if (-not $Compiler) { throw "gcc.exe was not found in the WinLibs archive" }
+    $ToolchainRoot = $Compiler.Directory.FullName
+}
+
+if (-not (Test-Path $ToolchainRoot)) { throw "Windows GCC toolchain directory not found: $ToolchainRoot" }
 $env:PATH = "$ToolchainRoot;$env:PATH"
 $env:CC = (Join-Path $ToolchainRoot "gcc.exe")
 $env:CXX = (Join-Path $ToolchainRoot "g++.exe")
@@ -109,5 +135,5 @@ if ($Imports -match "(?i)(vcruntime|msvcp|libstdc\+\+|libgcc|libwinpthread)") {
 }
 
 Write-Host "Windows daemon built: $OutputPath"
-Write-Host "Toolchain: MSYS2 UCRT64 GCC"
+Write-Host "Toolchain: $($ToolchainConfig.toolchain)"
 Write-Host "Version: $VersionOutput"

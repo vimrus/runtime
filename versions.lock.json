@@ -21,6 +21,11 @@
       "builder": "quay.io/pypa/manylinux2014_aarch64@sha256:d89ab181c09f5a25372e3c4afa0e2d08e17f0a9feb5d94d94194b5fd9f5dcace",
       "glibc": "2.17"
     },
+    "windows_amd64": {
+      "toolchain": "winlibs-gcc-14.2.0-ucrt-posix-seh",
+      "url": "https://github.com/brechtsanders/winlibs_mingw/releases/download/14.2.0posix-19.1.1-12.0.0-ucrt-r2/winlibs-x86_64-posix-seh-gcc-14.2.0-mingw-w64ucrt-12.0.0-r2.zip",
+      "sha256_url": "https://github.com/brechtsanders/winlibs_mingw/releases/download/14.2.0posix-19.1.1-12.0.0-ucrt-r2/winlibs-x86_64-posix-seh-gcc-14.2.0-mingw-w64ucrt-12.0.0-r2.zip.sha256"
+    },
     "duckdb_extensions": [
       "icu",
       "json",

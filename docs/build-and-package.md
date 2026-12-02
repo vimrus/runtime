@@ -79,8 +79,8 @@ dist/
   README.md
 ```
 
-Linux 继续使用 glibc 2.17 兼容构建。Windows 使用 MSYS2 UCRT64 GCC 工具链和
-Go 模块中锁定版本的 DuckDB Windows 静态库，并在 Windows Runner 上执行
+Linux 继续使用 glibc 2.17 兼容构建。Windows 使用与 DuckDB 静态库 ABI
+匹配的 WinLibs GCC 14.2 UCRT POSIX-SEH 工具链，并在 Windows Runner 上执行
 `daemon.exe version`。三个 zip 内均只包含一个可执行文件。
 
 本地组装已经构建好的三平台二进制：

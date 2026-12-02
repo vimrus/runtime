@@ -89,17 +89,15 @@ jobs:
           go-version: "1.26.5"
           cache: true
 
-      - name: Set up MSYS2 UCRT64 GCC
-        id: msys2
-        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+      - name: Cache Windows daemon toolchain
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          msystem: UCRT64
-          update: false
-          install: mingw-w64-ucrt-x86_64-gcc
+          path: .cache/daemon-windows
+          key: daemon-windows-${{ hashFiles('versions.lock.json', 'scripts/windows/build-daemon.ps1') }}
 
       - name: Build Windows amd64 daemon
         shell: pwsh
-        run: ./scripts/windows/build-daemon.ps1 -Output dist/artifact/windows-amd64/daemon.exe -ToolchainRoot "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin"
+        run: ./scripts/windows/build-daemon.ps1 -Output dist/artifact/windows-amd64/daemon.exe
 
       - name: Upload Windows amd64 daemon
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
