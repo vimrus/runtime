@@ -21,13 +21,6 @@
       "builder": "quay.io/pypa/manylinux2014_aarch64@sha256:d89ab181c09f5a25372e3c4afa0e2d08e17f0a9feb5d94d94194b5fd9f5dcace",
       "glibc": "2.17"
     },
-    "windows_amd64": {
-      "llvm_mingw": {
-        "version": "20261117",
-        "url": "https://github.com/mstorsjo/llvm-mingw/releases/download/20261117/llvm-mingw-20261117-ucrt-x86_64.zip",
-        "sha256": "4d002e330a0f703625aa5ccbc37e96f8f824413e163bfc7336774aabd2c3a412"
-      }
-    },
     "duckdb_extensions": [
       "icu",
       "json",

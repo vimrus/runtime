@@ -69,7 +69,7 @@ Version: \`${version}\`
 | \`windows-amd64.zip\` | Windows x86_64 | \`daemon.exe\` |
 
 Linux binaries use glibc 2.17 as the compatibility baseline and statically link the C++ runtime.
-The Windows binary uses the UCRT and has no MinGW, libc++, or Visual C++ runtime DLL dependency.
+The Windows binary uses the UCRT and has no MinGW DLL, libc++, or Visual C++ runtime DLL dependency.
 EOF
 
 echo "daemon distribution created: ${output_dir}" >&2
