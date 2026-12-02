@@ -150,14 +150,28 @@ scripts/build/zentao-daemon.sh
 生成一个二进制，通过较低 glibc 构建基线向上兼容新系统，不按发行版拆包。
 
 首次构建会下载并缓存 Go、DuckDB 源码和静态 bundle；缓存位于
-`.cache/zentao-daemon/`。正式制品文件名：
+`.cache/zentao-daemon/`。集成到 Runtime 安装目录时仍使用：
 
 ```text
 <zentao>/bin/zentao-daemon
 <zentao>/bin/zentao-daemon.exe
 ```
 
-构建结束会在兼容镜像内执行 `zentao-daemon version`，并拒绝超过目标 glibc
+独立的三平台 daemon 发行包通过 GitHub Actions 生成。Actions 制品名为
+`dist`，下载后包含：
+
+```text
+linux-amd64.zip       # daemon
+linux-arm64.zip       # daemon
+windows-amd64.zip     # daemon.exe
+SHA256SUMS
+README.md
+```
+
+独立发行包中的可执行文件名是 `daemon` 或 `daemon.exe`；Go 源码入口和
+Runtime 集成目录中的兼容名称仍为 `zentao-daemon`。
+
+构建结束会在兼容镜像内执行 `daemon version`，并拒绝超过目标 glibc
 基线或仍动态依赖 `libstdc++`/`libgcc_s` 的产物。
 
 可选构建变量：

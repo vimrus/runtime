@@ -63,3 +63,6 @@ jobs:
 
       - name: Application composition test
         run: tests/ci/compose-app-test.sh
+
+      - name: Daemon dist packaging test
+        run: tests/ci/daemon-dist-test.sh

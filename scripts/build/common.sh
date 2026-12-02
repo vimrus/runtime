@@ -42,6 +42,9 @@ verify_lock() {
         (.daemon.linux_amd64.glibc | type == "string" and length > 0) and
         (.daemon.linux_arm64.builder | test("@sha256:[0-9a-f]{64}$")) and
         (.daemon.linux_arm64.glibc | type == "string" and length > 0) and
+        (.daemon.windows_amd64.llvm_mingw.version | type == "string" and length > 0) and
+        (.daemon.windows_amd64.llvm_mingw.url | startswith("https://")) and
+        (.daemon.windows_amd64.llvm_mingw.sha256 | test("^[0-9a-f]{64}$")) and
         (.daemon.duckdb_extensions | type == "array" and length > 0) and
         (.images.builder | startswith("mcr.microsoft.com/")) and
         (.images.runtime | startswith("mcr.microsoft.com/")) and

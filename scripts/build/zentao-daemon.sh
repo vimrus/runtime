@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-OUTPUT="${1:-${ROOT}/dist/zentao-daemon}"
+OUTPUT="${1:-${ROOT}/dist/daemon}"
 DAEMON_VERSION="${ZENTAO_DAEMON_VERSION:-1.0.0}"
 readonly ROOT OUTPUT DAEMON_VERSION
 readonly VERSION_LOCK="${ROOT}/versions.lock.json"
@@ -145,16 +145,16 @@ docker run --rm \
     /downloads/go.tar.gz /src /duckdb /out \
     "${target_arch}" "${DAEMON_VERSION}" "${go_version}"
 
-readonly built_binary="${work_root}/daemon-out/zentao-daemon"
+readonly built_binary="${work_root}/daemon-out/daemon"
 "${ROOT}/scripts/build/verify-daemon-compat.sh" "${built_binary}" "${target_arch}" "${glibc_baseline}"
 
 echo "testing daemon on the glibc ${glibc_baseline} build baseline" >&2
 docker run --rm \
     --platform "linux/${target_arch}" \
     --entrypoint /bin/bash \
-    -v "${built_binary}:/zentao-daemon:ro" \
+    -v "${built_binary}:/daemon:ro" \
     "${builder_image}" \
-    -lc 'env -i PATH=/usr/bin:/bin HOME=/tmp /zentao-daemon version'
+    -lc 'env -i PATH=/usr/bin:/bin HOME=/tmp /daemon version'
 
 temporary_output="${output_path}.tmp.$$"
 trap 'rm -f -- "${temporary_output}"; cleanup_work_root' EXIT

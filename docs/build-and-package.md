@@ -65,6 +65,39 @@ DuckDB，构建 `bin\zentao.exe`，复制 PHP、扩展和 ionCube 到 `bin\php`�
 .\scripts\windows\build.ps1 -SkipDuckDB
 ```
 
+## Daemon 三平台发行包
+
+`.github/workflows/daemon-compat.yml` 通过 GitHub Runner 构建 Linux amd64、
+Linux arm64 和 Windows amd64 三个平台，并统一生成名为 `dist` 的 Actions 制品：
+
+```text
+dist/
+  linux-amd64.zip       # 包含 daemon
+  linux-arm64.zip       # 包含 daemon
+  windows-amd64.zip     # 包含 daemon.exe
+  SHA256SUMS
+  README.md
+```
+
+Linux 继续使用 glibc 2.17 兼容构建。Windows 使用锁定版本的 LLVM-MinGW UCRT
+工具链和 Go 模块中锁定版本的 DuckDB Windows 静态库，并在 Windows Runner 上
+执行 `daemon.exe version`。三个 zip 内均只包含一个可执行文件。
+
+本地组装已经构建好的三平台二进制：
+
+```bash
+scripts/build/package-daemon-dist.sh <artifact-root> dist
+```
+
+`artifact-root` 目录结构：
+
+```text
+artifact-root/
+  linux-amd64/daemon
+  linux-arm64/daemon
+  windows-amd64/daemon.exe
+```
+
 ## Docker 镜像与 Compose
 
 直接校验 Compose 配置：

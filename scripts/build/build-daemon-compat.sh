@@ -66,13 +66,13 @@ go test -count=1 \
     -run '^TestDuckDB' \
     ./internal/olap
 
-echo "building zentao-daemon ${daemon_version} for linux/${target_arch}" >&2
+echo "building daemon ${daemon_version} for linux/${target_arch}" >&2
 go build \
     -buildvcs=false \
     -tags "duckdb duckdb_use_static_lib" \
     -trimpath \
     -ldflags "-s -w -X main.version=${daemon_version}" \
-    -o "${output_dir}/zentao-daemon" \
+    -o "${output_dir}/daemon" \
     ./cmd/zentao-daemon
 
-chmod 0755 "${output_dir}/zentao-daemon"
+chmod 0755 "${output_dir}/daemon"

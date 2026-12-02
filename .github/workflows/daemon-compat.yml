@@ -1,4 +1,4 @@
-name: Daemon Linux compatibility
+name: Daemon distribution
 
 on:
   workflow_dispatch:
@@ -10,8 +10,10 @@ on:
       - "scripts/build/build-daemon-compat.sh"
       - "scripts/build/build-daemon-duckdb.sh"
       - "scripts/build/compat-toolchain.sh"
+      - "scripts/build/package-daemon-dist.sh"
       - "scripts/build/verify-daemon-compat.sh"
       - "scripts/build/zentao-daemon.sh"
+      - "scripts/windows/build-daemon.ps1"
       - "go.mod"
       - "go.sum"
       - "versions.lock.json"
@@ -23,7 +25,7 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  build-linux:
     strategy:
       fail-fast: false
       matrix:
@@ -34,6 +36,8 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    env:
+      ZENTAO_DAEMON_VERSION: compatibility-${{ github.run_number }}
 
     steps:
       - name: Check out source
@@ -54,20 +58,85 @@ jobs:
             zentao-daemon-${{ matrix.arch }}-
 
       - name: Build Linux ${{ matrix.arch }} daemon
-        run: scripts/build/zentao-daemon.sh dist/zentao-daemon-linux-${{ matrix.arch }}
+        run: scripts/build/zentao-daemon.sh dist/artifact/linux-${{ matrix.arch }}/daemon
 
       - name: Record artifact digest
         run: |
-          sha256sum dist/zentao-daemon-linux-${{ matrix.arch }} | tee dist/zentao-daemon-linux-${{ matrix.arch }}.sha256
-          readelf --dyn-syms --wide dist/zentao-daemon-linux-${{ matrix.arch }} \
+          sha256sum dist/artifact/linux-${{ matrix.arch }}/daemon
+          readelf --dyn-syms --wide dist/artifact/linux-${{ matrix.arch }}/daemon \
             | grep -Eo 'GLIBC_[0-9.]+' | sort -Vu | tail -n1
 
-      - name: Upload daemon compatibility artifacts
+      - name: Upload Linux ${{ matrix.arch }} daemon
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: zentao-daemon-linux-${{ matrix.arch }}-compatibility
-          path: |
-            dist/zentao-daemon-linux-${{ matrix.arch }}
-            dist/zentao-daemon-linux-${{ matrix.arch }}.sha256
+          name: linux-${{ matrix.arch }}
+          path: dist/artifact/linux-${{ matrix.arch }}/daemon
           if-no-files-found: error
           retention-days: 7
+
+  build-windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      ZENTAO_DAEMON_VERSION: compatibility-${{ github.run_number }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.4.0
+        with:
+          go-version: "1.26.5"
+          cache: true
+
+      - name: Cache Windows daemon toolchain
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .cache/daemon-windows
+          key: daemon-windows-${{ hashFiles('versions.lock.json', 'scripts/windows/build-daemon.ps1') }}
+
+      - name: Build Windows amd64 daemon
+        shell: pwsh
+        run: ./scripts/windows/build-daemon.ps1 -Output dist/artifact/windows-amd64/daemon.exe
+
+      - name: Upload Windows amd64 daemon
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-amd64
+          path: dist/artifact/windows-amd64/daemon.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  package-dist:
+    needs:
+      - build-linux
+      - build-windows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ZENTAO_DAEMON_VERSION: compatibility-${{ github.run_number }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Download daemon binaries
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.7.0
+        with:
+          path: dist/artifacts
+
+      - name: Package dist archives
+        run: |
+          scripts/build/package-daemon-dist.sh dist/artifacts dist/upload
+          ls -l dist/upload
+          cat dist/upload/SHA256SUMS
+          unzip -Z1 dist/upload/linux-amd64.zip
+          unzip -Z1 dist/upload/linux-arm64.zip
+          unzip -Z1 dist/upload/windows-amd64.zip
+
+      - name: Upload dist
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist
+          path: dist/upload/*
+          if-no-files-found: error
+          retention-days: 30
